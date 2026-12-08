@@ -26,6 +26,8 @@
       this.gravityAngle = Math.PI * 0.5;
       this.clockwork = null;
       this.particles = null;
+      this.pulseEffects = null;
+      this.chamberKick = 0;
       this.bgGears = [];
       this.plungers = [];
       this.pinLocks = [];
@@ -83,6 +85,9 @@
         height: context.height,
         count: 26,
       });
+
+      this.pulseEffects = new Horology.PulseEffects();
+      this.chamberKick = 0;
 
       this.bgGears = [
         new Horology.Gear({
@@ -250,6 +255,10 @@
       if (angleDiff < 0.34) {
         this.integrity -= 1;
         this.pulseActionTimer = this.pulseActionMax;
+        this.chamberKick = 1;
+        if (this.pulseEffects) {
+          this.pulseEffects.emitActivation(plunger, null, false);
+        }
         if (Horology.Sound) {
           Horology.Sound.playHazard();
         }
@@ -274,7 +283,11 @@
           this.score += result.scoreDelta;
         }
         this.pulseActionTimer = this.pulseActionMax;
+        this.chamberKick = 0.7;
 
+        if (this.pulseEffects) {
+          this.pulseEffects.emitActivation(plunger, lock, true);
+        }
         if (this.particles) {
           this.particles.emitBurst(plunger.x, plunger.y, plunger.fill, 14);
           if (lock) {
@@ -303,6 +316,10 @@
       } else {
         this.score = Math.max(0, this.score + result.scoreDelta);
         this.pulseActionTimer = Math.max(1.2, this.pulseActionTimer - result.timerPenalty);
+        this.chamberKick = 0.8;
+        if (this.pulseEffects) {
+          this.pulseEffects.emitActivation(plunger, null, false);
+        }
         if (Horology.Sound) {
           Horology.Sound.playHazard();
         }
@@ -379,6 +396,10 @@
       if (this.particles) {
         this.particles.update(dt);
       }
+      if (this.pulseEffects) {
+        this.pulseEffects.update(dt);
+      }
+      this.chamberKick = Math.max(0, this.chamberKick - dt * 6);
       for (let i = 0; i < this.bgGears.length; i += 1) {
         this.bgGears[i].update(dt, context);
       }
@@ -457,6 +478,10 @@
       }
 
       ctx.save();
+      if (this.chamberKick > 0.01) {
+        const kickOffset = Math.sin(this.chamberKick * Math.PI * 3) * this.chamberKick * 3.2;
+        ctx.translate(kickOffset, kickOffset * 0.5);
+      }
       if (this.clockwork) {
         this.clockwork.renderCaseAndPlates(ctx);
       }
@@ -469,6 +494,19 @@
       this._renderMainspringCoil(ctx, cx, cy, watchRadius - 42);
       ctx.restore();
 
+      // Rhythm ring & target sequence cues behind plungers/locks
+      if (this.pulseEffects) {
+        this.pulseEffects.renderBackdropCues(ctx, {
+          cx,
+          cy,
+          targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
+          targetLock: this.pinLocks[this.sequenceIndex] || null,
+          pulseTimer: this.pulseActionTimer,
+          pulseMax: this.pulseActionMax,
+          level: this.level,
+        });
+      }
+
       // Central gravity compass & solenoid core
       this._renderGravityCore(ctx, cx, cy);
 
@@ -480,6 +518,11 @@
       // Magnetic plungers
       for (let i = 0; i < this.plungers.length; i += 1) {
         this.plungers[i].render(ctx);
+      }
+
+      // Foreground pulse rings, travelling energy bolts & callouts
+      if (this.pulseEffects) {
+        this.pulseEffects.renderForegroundEffects(ctx);
       }
 
       ctx.restore();
