@@ -43,10 +43,26 @@
       this.facing = 1; // 1 or -1
       this.grounded = false;
       this.supportedNormal = { x: 0, y: -1 };
+      this.invulnerableTimer = 0;
       this.windKeyAngle = 0;
       this.wheelSpin = 0;
       this.blinkTimer = 2.4;
       this.time = 0;
+    }
+
+    /**
+     * Grants a brief invulnerability period after hazard contact.
+     * @param {number} [duration=1.6]
+     */
+    triggerInvulnerability(duration = 1.6) {
+      this.invulnerableTimer = Math.max(this.invulnerableTimer, duration);
+    }
+
+    /**
+     * @returns {boolean}
+     */
+    isInvulnerable() {
+      return this.invulnerableTimer > 0;
     }
 
     /**
@@ -58,6 +74,9 @@
      */
     update(dt, context, gravityDir, externalPhysics = false) {
       this.time += dt;
+      if (this.invulnerableTimer > 0) {
+        this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
+      }
       this.blinkTimer -= dt;
       if (this.blinkTimer <= -0.14) {
         this.blinkTimer = 2.6 + (this.time % 1.4);
@@ -170,6 +189,16 @@
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(rot);
+
+      if (this.invulnerableTimer > 0) {
+        const blink = 0.45 + 0.5 * Math.sin(this.time * 24);
+        ctx.globalAlpha = blink;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = P.skyDeep;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
 
       drawSoftGlow(ctx, 0, 0, 28, 'rgba(195, 228, 247, 0.45)');
 

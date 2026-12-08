@@ -54,8 +54,7 @@
       });
       this.sequence = [];
       this.sequenceIndex = 0;
-      this.coilAngle = 0;
-      this.coilWave = 0;
+      this.mainsprings = [];
       this.statusToast = '';
       this.toastTimer = 0;
       this.pulseActionMax = 6.0;
@@ -91,8 +90,7 @@
       });
       this.gravityAngle = this.gravityEngine.visualAngle;
       this.pulseActionSerial = 0;
-      this.coilAngle = -Math.PI * 0.35;
-      this.coilWave = 0;
+      this.mainsprings = [];
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
       this.pulseActionTimer = this.pulseActionMax;
       this.statusToast =
@@ -187,6 +185,7 @@
 
       this._generateSequence();
       this._buildPinLocks(cx, cy);
+      this._buildMainsprings(cx, cy);
 
       if (this.levelConfig.tutorialEnabled) {
         this.tutorial = new Horology.TutorialGuide({
@@ -313,6 +312,102 @@
     }
 
     /**
+     * Instantiates slipping mainspring coil hazards for Levels 2 and 3.
+     * Level 1 keeps zero active hazards.
+     * @param {number} cx
+     * @param {number} cy
+     * @private
+     */
+    _buildMainsprings(cx, cy) {
+      const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+      this.mainsprings = [];
+      if (cfg.hasMainspringHazard === false) {
+        return;
+      }
+
+      // 1. Curved perimeter coil sweeping along lower arc
+      this.mainsprings.push(
+        new Horology.MainspringHazard({
+          pathType: 'curved',
+          cx,
+          cy,
+          baseAngle: Math.PI * 0.5,
+          span: 0.72,
+          coilLength: 0.42,
+          orbitRadius: 204,
+          cycleDuration: this.level === 2 ? 5.2 : 4.2,
+          phaseOffset: 0,
+        })
+      );
+
+      // 2. Horizontal sliding coil across upper chamber
+      this.mainsprings.push(
+        new Horology.MainspringHazard({
+          pathType: 'horizontal',
+          cx,
+          cy,
+          offsetX: 0,
+          offsetY: -124,
+          span: 78,
+          coilLength: 62,
+          cycleDuration: this.level === 2 ? 4.8 : 4.0,
+          phaseOffset: 0.48,
+        })
+      );
+
+      // Level 3 adds a vertical sliding coil for extra spatial awareness
+      if (this.level >= 3) {
+        this.mainsprings.push(
+          new Horology.MainspringHazard({
+            pathType: 'vertical',
+            cx,
+            cy,
+            offsetX: -116,
+            offsetY: 16,
+            span: 68,
+            coilLength: 56,
+            cycleDuration: 4.4,
+            phaseOffset: 0.22,
+          })
+        );
+      }
+    }
+
+    /**
+     * Applies fair single-life hazard damage with an invulnerability window.
+     * @param {Object} context
+     * @param {string} reason
+     * @param {Object} [sourcePos]
+     * @private
+     */
+    _handleHazardContact(context, reason, sourcePos) {
+      if (this.player && this.player.isInvulnerable()) {
+        return;
+      }
+      if (this.player) {
+        this.player.triggerInvulnerability(1.6);
+      }
+      this.integrity -= 1;
+      this.mistakeCount += 1;
+      this.pulseActionTimer = this.pulseActionMax;
+      this.chamberKick = 1;
+      if (this.pulseEffects && sourcePos) {
+        this.pulseEffects.emitActivation(sourcePos, null, false);
+      }
+      if (Horology.Sound) {
+        Horology.Sound.playHazard();
+      }
+      this.statusToast = reason;
+      this.toastTimer = 2.4;
+      if (this.integrity <= 0) {
+        context.stateManager.change('game-over', {
+          level: this.level,
+          score: this.score,
+        });
+      }
+    }
+
+    /**
      * Fires a magnetic plunger and evaluates it against the active pulse sequence
      * and slipping mainspring coil hazard.
      * @param {number} index
@@ -330,33 +425,13 @@
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
-      // Check hazard overlap only when slipping mainspring hazard is active on this level
-      if (cfg.hasMainspringHazard !== false) {
-        const angleDiff = Math.abs(Math.atan2(
-          Math.sin(plunger.angle - this.coilAngle),
-          Math.cos(plunger.angle - this.coilAngle)
-        ));
-
-        if (angleDiff < 0.34) {
-          this.integrity -= 1;
-          this.mistakeCount += 1;
-          this.pulseActionTimer = this.pulseActionMax;
-          this.chamberKick = 1;
-          if (this.pulseEffects) {
-            this.pulseEffects.emitActivation(plunger, null, false);
+      // Check hazard overlap only when slipping mainspring hazards are active on this level
+      if (cfg.hasMainspringHazard !== false && this.mainsprings.length > 0) {
+        for (let i = 0; i < this.mainsprings.length; i += 1) {
+          if (this.mainsprings[i].intersectsCircle(plunger.x, plunger.y, 24)) {
+            this._handleHazardContact(context, 'Mainspring coil slipped against the plunger!', plunger);
+            return;
           }
-          if (Horology.Sound) {
-            Horology.Sound.playHazard();
-          }
-          this.statusToast = 'Mainspring coil slipped against the plunger!';
-          this.toastTimer = 2.4;
-          if (this.integrity <= 0) {
-            context.stateManager.change('game-over', {
-              level: this.level,
-              score: this.score,
-            });
-          }
-          return;
         }
       }
 
@@ -547,10 +622,22 @@
         this.gravityAngle = this.gravityEngine.visualAngle;
       }
 
-      // Advance slipping mainspring coil arc only when active on this level
+      // Update slipping mainspring coil hazards & check fair player collision
       if (cfg.hasMainspringHazard !== false) {
-        this.coilAngle = (this.coilAngle + dt * cfg.coilSpeed) % (Math.PI * 2);
-        this.coilWave += dt * 4.2;
+        for (let i = 0; i < this.mainsprings.length; i += 1) {
+          const coil = this.mainsprings[i];
+          coil.update(dt, context);
+          if (this.player && coil.intersectsCircle(this.player.x, this.player.y, this.player.radius - 2)) {
+            this._handleHazardContact(
+              context,
+              'Contact with slipping mainspring! Shield active briefly.',
+              { x: this.player.x, y: this.player.y }
+            );
+            if (this.integrity <= 0) {
+              return;
+            }
+          }
+        }
       }
 
       // Update PlayerBot movement & run 4-direction GravityPhysics for player + movable counterweights
@@ -702,13 +789,15 @@
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
-      // Slipping mainspring coil hazard arc clipped to interior dial (hidden on Level 1)
-      if (cfg.hasMainspringHazard !== false) {
+      // Slipping mainspring coil hazards clipped to interior dial (hidden on Level 1)
+      if (cfg.hasMainspringHazard !== false && this.mainsprings.length > 0) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, watchRadius - 30, 0, Math.PI * 2);
         ctx.clip();
-        this._renderMainspringCoil(ctx, cx, cy, watchRadius - 42);
+        for (let i = 0; i < this.mainsprings.length; i += 1) {
+          this.mainsprings[i].render(ctx);
+        }
         ctx.restore();
       }
 
@@ -799,49 +888,6 @@
           targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
         });
       }
-    }
-
-    /**
-     * Draws the slipping mainspring coil arc around the inner perimeter.
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {number} cx
-     * @param {number} cy
-     * @param {number} radius
-     * @private
-     */
-    _renderMainspringCoil(ctx, cx, cy, radius) {
-      const P = Horology.PALETTE;
-      const span = 0.56;
-      const start = this.coilAngle - span * 0.5;
-      const end = this.coilAngle + span * 0.5;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, start, end);
-      ctx.strokeStyle = 'rgba(226, 163, 178, 0.45)';
-      ctx.lineWidth = 22;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      ctx.beginPath();
-      const steps = 28;
-      for (let i = 0; i <= steps; i += 1) {
-        const t = i / steps;
-        const angle = start + (end - start) * t;
-        const ripple = Math.sin(t * Math.PI * 8 + this.coilWave) * 7;
-        const r = radius + ripple;
-        const px = cx + Math.cos(angle) * r;
-        const py = cy + Math.sin(angle) * r;
-        if (i === 0) {
-          ctx.moveTo(px, py);
-        } else {
-          ctx.lineTo(px, py);
-        }
-      }
-      ctx.strokeStyle = P.blushDeep;
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-      ctx.restore();
     }
 
     /**
