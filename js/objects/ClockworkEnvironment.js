@@ -37,6 +37,7 @@
       this.cx = cx;
       this.cy = cy;
       this.radius = radius;
+      this.level = options.level || 1;
       this.time = 0;
       this.gears = [];
       this.screws = [];
@@ -306,11 +307,21 @@
       const P = Horology.PALETTE;
       const FONTS = Horology.FONTS;
 
-      // Warm radial base plate
+      // Warm radial base plate tinted subtly per level for distinct pocketwatch interiors
       const plateGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, cavityRadius);
-      plateGrad.addColorStop(0, '#fdf7ec');
-      plateGrad.addColorStop(0.62, '#f6ecda');
-      plateGrad.addColorStop(1, '#efe1cb');
+      if (this.level === 2) {
+        plateGrad.addColorStop(0, '#f9f6ff');
+        plateGrad.addColorStop(0.62, '#eeeaf9');
+        plateGrad.addColorStop(1, '#e4e9f5');
+      } else if (this.level >= 3) {
+        plateGrad.addColorStop(0, '#fff7f8');
+        plateGrad.addColorStop(0.62, '#fae9ee');
+        plateGrad.addColorStop(1, '#f2e1e6');
+      } else {
+        plateGrad.addColorStop(0, '#fdf7ec');
+        plateGrad.addColorStop(0.62, '#f6ecda');
+        plateGrad.addColorStop(1, '#efe1cb');
+      }
       ctx.fillStyle = plateGrad;
       ctx.fillRect(cx - cavityRadius, cy - cavityRadius, cavityRadius * 2, cavityRadius * 2);
 
@@ -345,7 +356,13 @@
       ctx.font = `700 10px ${FONTS.mono}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('CALIBER G1458 • SWISS PASTEL', cx, cy + cavityRadius - 20);
+      const caliberTag =
+        this.level === 2
+          ? 'CALIBER G1458-II • GRAVITY IN MOTION'
+          : this.level >= 3
+            ? 'CALIBER G1458-III • GRAND ESCAPEMENT'
+            : 'CALIBER G1458-I • THE FIRST TICK';
+      ctx.fillText(caliberTag, cx, cy + cavityRadius - 20);
     }
 
     /**

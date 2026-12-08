@@ -34,6 +34,9 @@
       });
 
       this.stepIndex = options.stepIndex;
+      this.stepIndices = options.stepIndices || [options.stepIndex];
+      this.maxStages = Math.max(1, this.stepIndices.length);
+      this.unlockedSteps = new Set();
       this.plunger = options.plunger;
       this.cx = options.cx;
       this.cy = options.cy;
@@ -45,21 +48,40 @@
       this.isCurrentTarget = false;
 
       // Animation state
-      this.slideProgress = 0; // 0 = locked/retracted, 1 = unlocked/engaged
+      this.slideProgress = 0; // 0 = locked/retracted, 1 = fully unlocked
       this.unlockFlash = 0;
       this.bouncePhase = 0;
       this.time = 0;
     }
 
     /**
-     * Attempts to unlock this pin-lock. Returns true only on the first unlock,
-     * strictly preventing duplicate scoring or repeated unlocks.
+     * Unlocks a specific sequence step on this pin-lock, preventing duplicate scoring
+     * for already-unlocked steps.
+     * @param {number} stepIndex
+     * @returns {boolean} True if newly unlocked for this step.
+     */
+    unlockStep(stepIndex) {
+      if (this.unlockedSteps.has(stepIndex)) {
+        return false;
+      }
+      this.unlockedSteps.add(stepIndex);
+      this.unlocked = this.unlockedSteps.size >= this.maxStages;
+      this.scored = this.unlocked;
+      this.unlockFlash = 1;
+      this.bouncePhase = 1;
+      return true;
+    }
+
+    /**
+     * Attempts to unlock this pin-lock (single-stage compatibility). Returns true only
+     * on the first unlock, strictly preventing duplicate scoring or repeated unlocks.
      * @returns {boolean} True if newly unlocked (eligible for scoring).
      */
     unlock() {
       if (this.unlocked || this.scored) {
         return false;
       }
+      this.unlockedSteps.add(this.stepIndex);
       this.unlocked = true;
       this.scored = true;
       this.unlockFlash = 1;
@@ -71,6 +93,7 @@
      * Resets the pin-lock back to its initial locked state.
      */
     reset() {
+      this.unlockedSteps.clear();
       this.unlocked = false;
       this.scored = false;
       this.unlockFlash = 0;
@@ -83,7 +106,7 @@
      */
     update(dt) {
       this.time += dt;
-      const target = this.unlocked ? 1 : 0;
+      const target = this.unlocked ? 1 : this.unlockedSteps.size / this.maxStages;
       this.slideProgress += (target - this.slideProgress) * Math.min(1, dt * 10);
       this.unlockFlash = Math.max(0, this.unlockFlash - dt * 2.2);
       this.bouncePhase = Math.max(0, this.bouncePhase - dt * 3.0);
@@ -168,9 +191,13 @@
 
       ctx.restore();
 
-      // Step order number badge (unrotated for crisp legibility)
-      ctx.beginPath();
-      ctx.arc(this.x, this.y - 17, 9, 0, Math.PI * 2);
+      // Step order / stage progress badge (unrotated for crisp legibility)
+      const badgeText =
+        this.maxStages > 1
+          ? `${this.unlockedSteps.size}/${this.maxStages}`
+          : String(this.stepIndex + 1);
+      const badgeW = this.maxStages > 1 ? 26 : 18;
+      traceRoundedRect(ctx, this.x - badgeW * 0.5, this.y - 26, badgeW, 18, 9);
       ctx.fillStyle = this.unlocked
         ? P.mintGreen
         : this.isCurrentTarget
@@ -189,7 +216,7 @@
       ctx.font = `700 10px ${FONTS.mono}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(this.stepIndex + 1), this.x, this.y - 17);
+      ctx.fillText(badgeText, this.x, this.y - 17);
 
       ctx.restore();
     }

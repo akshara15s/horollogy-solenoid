@@ -47,6 +47,7 @@
       this.bgGears = [];
       this.plungers = [];
       this.pinLocks = [];
+      this.stepPinLocks = [];
       this.selectedPlungerIndex = 0;
       this.sequenceEngine = new Horology.SequenceEngine({
         nodeCount: PLUNGER_COLORS.length,
@@ -103,6 +104,7 @@
         cx,
         cy,
         radius: 262,
+        level: this.level,
       });
 
       this.particles = new Horology.AmbientParticles({
@@ -255,12 +257,42 @@
      * @private
      */
     _buildPinLocks(cx, cy) {
-      const groups = [[], [], []];
+      const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+      const groups = [];
+      for (let i = 0; i < this.plungers.length; i += 1) {
+        groups.push([]);
+      }
       for (let i = 0; i < this.sequence.length; i += 1) {
         groups[this.sequence[i]].push(i);
       }
 
+      // When pinLockCount matches plungerCount (e.g. 3 nodes -> 3 corresponding pin-locks),
+      // connect one multi-stage PinLock directly to each plunger.
+      if (cfg.pinLockCount && cfg.pinLockCount === this.plungers.length) {
+        this.pinLocks = [];
+        this.stepPinLocks = new Array(this.sequence.length);
+        for (let pIndex = 0; pIndex < this.plungers.length; pIndex += 1) {
+          const plunger = this.plungers[pIndex];
+          const stepIndices = groups[pIndex].length > 0 ? groups[pIndex] : [pIndex];
+          const lock = new Horology.PinLock({
+            stepIndex: stepIndices[0],
+            stepIndices,
+            plunger,
+            cx,
+            cy,
+            angle: plunger.angle,
+            radius: 96,
+          });
+          this.pinLocks.push(lock);
+          for (let k = 0; k < groups[pIndex].length; k += 1) {
+            this.stepPinLocks[groups[pIndex][k]] = lock;
+          }
+        }
+        return;
+      }
+
       this.pinLocks = new Array(this.sequence.length);
+      this.stepPinLocks = this.pinLocks;
       for (let pIndex = 0; pIndex < groups.length; pIndex += 1) {
         const stepIndices = groups[pIndex];
         const plunger = this.plungers[pIndex];
@@ -437,8 +469,8 @@
 
       const result = this.sequenceEngine.evaluate(index);
       if (result.correct) {
-        const lock = this.pinLocks[result.stepIndex];
-        const newlyUnlocked = lock ? lock.unlock() : false;
+        const lock = this.stepPinLocks[result.stepIndex] || this.pinLocks[result.stepIndex];
+        const newlyUnlocked = lock ? lock.unlockStep(result.stepIndex) : false;
 
         this.sequenceIndex = this.sequenceEngine.currentIndex;
         let gravEvent = null;
@@ -485,7 +517,7 @@
         } else {
           this.statusToast =
             result.streak >= 2
-              ? `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked! (${result.streak}x streak)`
+              ? `Pulse ${this.successfulActivations}/${this.sequence.length} synced! (${result.streak}x streak)`
               : `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
           this.toastTimer = 1.8;
         }
@@ -728,9 +760,10 @@
       }
 
       // Update pin-locks
+      const activeLock = this.stepPinLocks[this.sequenceIndex] || null;
       for (let i = 0; i < this.pinLocks.length; i += 1) {
         const lock = this.pinLocks[i];
-        lock.isCurrentTarget = i === this.sequenceIndex;
+        lock.isCurrentTarget = lock === activeLock;
         lock.update(dt, context);
       }
 
@@ -807,7 +840,7 @@
           cx,
           cy,
           targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
-          targetLock: this.pinLocks[this.sequenceIndex] || null,
+          targetLock: this.stepPinLocks[this.sequenceIndex] || this.pinLocks[this.sequenceIndex] || null,
           pulseTimer: this.pulseActionTimer,
           pulseMax: this.pulseActionMax,
           level: this.level,
@@ -847,14 +880,13 @@
       // Complete Game HUD
       if (this.hud) {
         const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
-        const unlockedCount = this._getUnlockedPinLockCount();
         this.hud.render(ctx, context, {
           level: this.level,
           levelName: cfg.name,
           score: this.score,
-          activatedCount: unlockedCount,
-          remainingCount: Math.max(0, this.pinLocks.length - unlockedCount),
-          totalCount: this.pinLocks.length,
+          activatedCount: this.successfulActivations,
+          remainingCount: Math.max(0, this.sequence.length - this.successfulActivations),
+          totalCount: this.sequence.length,
           sequence: this.sequence,
           sequenceIndex: this.sequenceIndex,
           expectedPlungerIndex: this.sequence[this.sequenceIndex] || 0,
