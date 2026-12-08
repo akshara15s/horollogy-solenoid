@@ -744,6 +744,21 @@
      */
     update(dt, context) {
       const input = context.input;
+      if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
+        if (Horology.Sound) {
+          Horology.Sound.playClick();
+        }
+        context.stateManager.change('paused', { level: this.level });
+        return;
+      }
+      if (input.wasKeyPressed('KeyR')) {
+        context.stateManager.transitionTo('playing', { level: this.level });
+        return;
+      }
+      if (input.wasKeyPressed('KeyM') && Horology.Sound) {
+        Horology.Sound.toggleMute();
+      }
+
       this.time += dt;
 
       if (this.toastTimer > 0) {
@@ -760,21 +775,6 @@
       }
       if (this.damageFlash > 0) {
         this.damageFlash = Math.max(0, this.damageFlash - dt * 2.2);
-      }
-
-      if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
-        if (Horology.Sound) {
-          Horology.Sound.playClick();
-        }
-        context.stateManager.change('paused', { level: this.level });
-        return;
-      }
-      if (input.wasKeyPressed('KeyR')) {
-        context.stateManager.transitionTo('playing', { level: this.level });
-        return;
-      }
-      if (input.wasKeyPressed('KeyM') && Horology.Sound) {
-        Horology.Sound.toggleMute();
       }
 
       if (this.hud) {

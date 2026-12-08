@@ -71,8 +71,8 @@
           accent: P.blushPink,
           accentBorder: P.blushDeep,
           lines: [
-            'Click any plunger or press keys 1, 2, or 3',
-            'to fire a soft magnetic pulse inward.',
+            'Click a plunger, press keys 1–4, or select',
+            'with mouse / Q & E and press Space.',
           ],
           x: 76,
           y: 134,
@@ -101,8 +101,8 @@
           accent: P.butterYellow,
           accentBorder: P.butterDeep,
           lines: [
-            'Follow the glowing top sequence pips in',
-            'order—a wrong pulse resets the lock.',
+            'Follow the glowing NEXT cue in order.',
+            'Optional rhythm timing grants bonus points!',
           ],
           x: 844,
           y: 134,
@@ -116,8 +116,8 @@
           accent: P.lavender,
           accentBorder: P.lavenderDeep,
           lines: [
-            'As the pocketwatch tilts, gravity swings.',
-            'Watch the center compass needle while timing pulses.',
+            'In Levels 2–3, gravity rotates 90° clockwise',
+            'after every 5 valid pulses. Move with A / D or ← / →.',
           ],
           x: 196,
           y: 392,
@@ -131,8 +131,8 @@
           accent: P.skyBlue,
           accentBorder: P.skyDeep,
           lines: [
-            'Coiled mainspring arcs slip along the rim.',
-            'Never pulse a plunger while a coil passes over it!',
+            'Watch for ! warnings before coils slip.',
+            'Avoid hazards & moving arms (3 hearts).',
           ],
           x: 656,
           y: 392,
