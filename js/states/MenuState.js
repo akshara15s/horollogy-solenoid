@@ -86,20 +86,34 @@
       const panelCenterX = 910;
       this.playButton = new Horology.UIButton({
         x: panelCenterX - 155,
-        y: 448,
+        y: 434,
         width: 310,
-        height: 68,
+        height: 64,
         label: 'Play',
         sublabel: 'Enter Caliber Chamber',
         variant: 'primary',
-        fontSize: 25,
+        fontSize: 24,
         radius: 20,
         onClick: () => {
           context.stateManager.transitionTo('playing', { level: 1 });
         },
       });
 
-      this.buttons = [this.playButton];
+      this.howToPlayButton = new Horology.UIButton({
+        x: panelCenterX - 155,
+        y: 512,
+        width: 310,
+        height: 50,
+        label: 'How to Play',
+        variant: 'lavender',
+        fontSize: 18,
+        radius: 17,
+        onClick: () => {
+          context.stateManager.transitionTo('instructions', { returnTo: 'menu' });
+        },
+      });
+
+      this.buttons = [this.playButton, this.howToPlayButton];
     }
 
     /**
@@ -155,6 +169,8 @@
 
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
         context.stateManager.transitionTo('playing', { level: 1 });
+      } else if (context.input.wasAnyKeyPressed(['KeyH', 'KeyI'])) {
+        context.stateManager.transitionTo('instructions', { returnTo: 'menu' });
       }
     }
 
@@ -219,9 +235,9 @@
       const { traceRoundedRect, createGoldGradient } = Horology.Draw;
 
       const cardX = 640;
-      const cardY = 128;
+      const cardY = 114;
       const cardW = 540;
-      const cardH = 472;
+      const cardH = 496;
       const cx = cardX + cardW * 0.5;
 
       ctx.save();
@@ -331,10 +347,10 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      // Keyboard prompt below button
+      // Keyboard prompt below buttons
       ctx.fillStyle = P.warmInkMuted;
-      ctx.font = `600 13px ${FONTS.mono}`;
-      ctx.fillText('CLICK PLAY OR PRESS ENTER / SPACE', cx, cardY + 422);
+      ctx.font = `600 12.5px ${FONTS.mono}`;
+      ctx.fillText('ENTER / SPACE: PLAY   •   H: HOW TO PLAY', cx, cardY + 468);
 
       ctx.restore();
     }

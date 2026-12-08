@@ -34,6 +34,7 @@
       this.toastTimer = 0;
       this.pauseButton = null;
       this.menuButton = null;
+      this.guideButton = null;
     }
 
     /**
@@ -132,14 +133,31 @@
       this.menuButton = new Horology.UIButton({
         x: 26,
         y: 22,
-        width: 118,
+        width: 124,
         height: 44,
-        label: 'Menu',
+        label: '← Back',
         variant: 'lavender',
         fontSize: 16,
         radius: 14,
         onClick: () => {
           context.stateManager.transitionTo('menu');
+        },
+      });
+
+      this.guideButton = new Horology.UIButton({
+        x: 160,
+        y: 22,
+        width: 112,
+        height: 44,
+        label: '? Guide',
+        variant: 'cream',
+        fontSize: 15,
+        radius: 14,
+        onClick: () => {
+          context.stateManager.transitionTo('instructions', {
+            returnTo: 'playing',
+            returnPayload: { resume: true },
+          });
         },
       });
     }
@@ -243,6 +261,7 @@
 
       this.pauseButton.update(dt, context);
       this.menuButton.update(dt, context);
+      this.guideButton.update(dt, context);
 
       for (let i = 0; i < this.chamberGears.length; i += 1) {
         this.chamberGears[i].update(dt, context);
@@ -355,6 +374,7 @@
       // Top HUD Bar
       this._renderHud(ctx, context, traceRoundedRect, P, FONTS);
       this.menuButton.render(ctx);
+      this.guideButton.render(ctx);
       this.pauseButton.render(ctx);
     }
 

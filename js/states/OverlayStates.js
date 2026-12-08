@@ -121,10 +121,10 @@
       this.subtitle = 'Press P, Esc, or Resume to wind the caliber back up.';
       this.buttons = [
         new Horology.UIButton({
-          x: cx - 175,
-          y: cy + 52,
-          width: 165,
-          height: 52,
+          x: cx - 185,
+          y: cy + 34,
+          width: 175,
+          height: 50,
           label: 'Resume',
           variant: 'primary',
           fontSize: 18,
@@ -132,12 +132,27 @@
         }),
         new Horology.UIButton({
           x: cx + 10,
-          y: cy + 52,
-          width: 165,
-          height: 52,
-          label: 'Title Menu',
-          variant: 'cream',
+          y: cy + 34,
+          width: 175,
+          height: 50,
+          label: 'How to Play',
+          variant: 'lavender',
           fontSize: 18,
+          onClick: () =>
+            context.stateManager.transitionTo('instructions', {
+              returnTo: 'paused',
+              returnPayload: {},
+            }),
+        }),
+        new Horology.UIButton({
+          x: cx - 110,
+          y: cy + 96,
+          width: 220,
+          height: 44,
+          label: '← Back to Title',
+          variant: 'cream',
+          fontSize: 16,
+          radius: 14,
           onClick: () => context.stateManager.transitionTo('menu'),
         }),
       ];

@@ -14,18 +14,23 @@
   class InstructionsState {
     constructor() {
       this.time = 0;
+      this.returnTo = 'menu';
+      this.returnPayload = {};
       this.cornerGears = [];
       this.buttons = [];
       this.cards = [];
     }
 
     /**
-     * Initializes animated corner gears and the five mechanic cards.
+     * Initializes animated corner gears, mechanic cards, and navigation buttons.
      * @param {Object} context
+     * @param {Object} [payload]
      */
-    enter(context) {
+    enter(context, payload = {}) {
       const P = Horology.PALETTE;
       this.time = 0;
+      this.returnTo = payload.returnTo || 'menu';
+      this.returnPayload = payload.returnPayload || {};
 
       this.cornerGears = [
         new Horology.Gear({
@@ -130,11 +135,51 @@
         },
       ];
 
-      this.buttons = [];
+      const isFromGame = this.returnTo === 'paused' || this.returnTo === 'playing';
+      const backLabel =
+        this.returnTo === 'paused'
+          ? '← Back to Pause'
+          : this.returnTo === 'playing'
+            ? '← Back to Game'
+            : '← Back';
+      const backWidth = isFromGame ? 174 : 138;
+
+      this.buttons = [
+        new Horology.UIButton({
+          x: 76,
+          y: 36,
+          width: backWidth,
+          height: 48,
+          label: backLabel,
+          variant: 'cream',
+          fontSize: 17,
+          radius: 16,
+          onClick: () => {
+            context.stateManager.transitionTo(this.returnTo, this.returnPayload);
+          },
+        }),
+        new Horology.UIButton({
+          x: context.width - 236,
+          y: 36,
+          width: 160,
+          height: 48,
+          label: isFromGame ? 'Resume Game' : 'Play Now →',
+          variant: 'primary',
+          fontSize: 17,
+          radius: 16,
+          onClick: () => {
+            if (isFromGame) {
+              context.stateManager.transitionTo('playing', { resume: true });
+            } else {
+              context.stateManager.transitionTo('playing', { level: 1 });
+            }
+          },
+        }),
+      ];
     }
 
     /**
-     * Updates animations and any interactive controls.
+     * Updates animations and handles Back / Play navigation controls.
      * @param {number} dt
      * @param {Object} context
      */
@@ -147,6 +192,16 @@
 
       for (let i = 0; i < this.buttons.length; i += 1) {
         this.buttons[i].update(dt, context);
+      }
+
+      if (context.input.wasAnyKeyPressed(['Escape', 'Backspace'])) {
+        context.stateManager.transitionTo(this.returnTo, this.returnPayload);
+      } else if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
+        if (this.returnTo === 'paused' || this.returnTo === 'playing') {
+          context.stateManager.transitionTo('playing', { resume: true });
+        } else {
+          context.stateManager.transitionTo('playing', { level: 1 });
+        }
       }
     }
 

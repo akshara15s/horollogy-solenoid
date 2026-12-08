@@ -19,6 +19,7 @@
     });
 
     const sm = engine.stateManager;
+    sm.setTransitionController(new Horology.TransitionManager({ duration: 0.42 }));
     sm.register('menu', new Horology.MenuState());
     sm.register('instructions', new Horology.InstructionsState());
     sm.register('playing', new Horology.PlayingState());
