@@ -106,6 +106,7 @@
         completedLevels: [],
         bestScores: {},
         bestStars: {},
+        victoryUnlocked: false,
       };
       try {
         const raw = global.localStorage ? global.localStorage.getItem(STORAGE_KEY) : null;
@@ -124,11 +125,13 @@
           parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {};
         const bestStars =
           parsed.bestStars && typeof parsed.bestStars === 'object' ? parsed.bestStars : {};
+        const victoryUnlocked = Boolean(parsed.victoryUnlocked) || completed.includes(LEVELS.length);
         return {
           unlockedLevel: unlocked,
           completedLevels: completed,
           bestScores,
           bestStars,
+          victoryUnlocked,
         };
       } catch (err) {
         return defaults;
@@ -189,7 +192,37 @@
     }
 
     /**
-     * Marks a level as completed, records high score & stars, and unlocks the next level.
+     * @returns {boolean}
+     */
+    isVictoryUnlocked() {
+      return Boolean(this.data.victoryUnlocked) || this.isCompleted(LEVELS.length);
+    }
+
+    /**
+     * @returns {number}
+     */
+    getTotalScore() {
+      let total = 0;
+      for (let i = 0; i < LEVELS.length; i += 1) {
+        total += this.getBestScore(LEVELS[i].id);
+      }
+      return total;
+    }
+
+    /**
+     * @returns {number}
+     */
+    getTotalStars() {
+      let total = 0;
+      for (let i = 0; i < LEVELS.length; i += 1) {
+        total += this.getBestStars(LEVELS[i].id);
+      }
+      return total;
+    }
+
+    /**
+     * Marks a level as completed, records high score & stars, and unlocks the next level
+     * (or Final Victory upon completing Level 3).
      * @param {number} levelId
      * @param {number} score
      * @param {number} [stars=1]
@@ -208,6 +241,9 @@
       }
       if (levelId >= this.data.unlockedLevel && levelId < LEVELS.length) {
         this.data.unlockedLevel = levelId + 1;
+      }
+      if (levelId >= LEVELS.length) {
+        this.data.victoryUnlocked = true;
       }
       this._save();
     }

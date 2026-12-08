@@ -343,7 +343,7 @@
       };
       this.subtitle = hasNext
         ? `${cfg.name}  •  Level ${level + 1} Unlocked!`
-        : `${cfg.name}  •  All Calibers Mastered!`;
+        : `${cfg.name}  •  Final Victory Unlocked!`;
 
       this.celebrationParticles = new Horology.AmbientParticles({
         width: context.width,
@@ -361,9 +361,9 @@
           y: btnY,
           width: 158,
           height: 50,
-          label: hasNext ? 'Continue →' : 'All Levels',
+          label: hasNext ? 'Continue →' : 'Final Victory ★',
           variant: 'primary',
-          fontSize: 17,
+          fontSize: 16.5,
           radius: 15,
           onClick: () =>
             hasNext
@@ -371,7 +371,7 @@
                   level: level + 1,
                   score,
                 })
-              : context.stateManager.transitionTo('level-select'),
+              : context.stateManager.transitionTo('victory', { level, score }),
         }),
         new Horology.UIButton({
           x: cx - 64,
@@ -415,7 +415,10 @@
             score: this.payload.score || 0,
           });
         } else {
-          context.stateManager.transitionTo('level-select');
+          context.stateManager.transitionTo('victory', {
+            level: this.payload.level || 3,
+            score: this.payload.score || 0,
+          });
         }
       }
     }

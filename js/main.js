@@ -27,6 +27,7 @@
     sm.register('paused', new Horology.PausedState());
     sm.register('game-over', new Horology.GameOverState());
     sm.register('level-complete', new Horology.LevelCompleteState());
+    sm.register('victory', new Horology.VictoryState());
 
     sm.change('menu');
     engine.start();

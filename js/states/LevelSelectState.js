@@ -101,6 +101,23 @@
         },
       });
 
+      this.victoryButton =
+        progression.isVictoryUnlocked && progression.isVictoryUnlocked()
+          ? new Horology.UIButton({
+              x: 226,
+              y: 34,
+              width: 176,
+              height: 48,
+              label: 'Final Victory ★',
+              variant: 'primary',
+              fontSize: 15.5,
+              radius: 16,
+              onClick: () => {
+                context.stateManager.transitionTo('victory');
+              },
+            })
+          : null;
+
       this.cardRects = [];
       this.cardButtons = [];
 
@@ -166,6 +183,9 @@
 
       this.backButton.update(dt, context);
       this.guideButton.update(dt, context);
+      if (this.victoryButton) {
+        this.victoryButton.update(dt, context);
+      }
 
       this.hoveredCardIndex = -1;
       for (let i = 0; i < this.cardRects.length; i += 1) {
@@ -263,6 +283,9 @@
 
       this.backButton.render(ctx);
       this.guideButton.render(ctx);
+      if (this.victoryButton) {
+        this.victoryButton.render(ctx);
+      }
 
       // Footer hint
       ctx.save();
