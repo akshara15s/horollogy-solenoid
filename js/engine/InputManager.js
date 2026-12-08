@@ -85,6 +85,16 @@
         this.pointer.down = false;
       });
 
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        listen(document, 'visibilitychange', () => {
+          if (document.hidden) {
+            this.keysDown.clear();
+            this.virtualKeysDown.clear();
+            this.pointer.down = false;
+          }
+        });
+      }
+
       const preventTouchScroll = (event) => {
         this.hasTouchInput = true;
         if (event.cancelable) {

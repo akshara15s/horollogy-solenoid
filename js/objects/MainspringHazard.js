@@ -48,7 +48,8 @@
       this.isWarning = false;
       this.isDangerous = false;
       this.sweepProgress = 0; // -1 to +1 along path
-      this.points = [];
+      this._pointCount = 15;
+      this.points = Array.from({ length: this._pointCount }, () => ({ x: 0, y: 0 }));
       this.hitHalfWidth = 8;
 
       this._recomputePoints();
@@ -93,12 +94,12 @@
     }
 
     /**
-     * Computes current world-space centerline points of the slipping coil.
+     * Updates pre-allocated world-space centerline points in place (zero per-frame heap allocs).
      * @private
      */
     _recomputePoints() {
-      const steps = 14;
-      const pts = [];
+      const steps = this._pointCount - 1;
+      const pts = this.points;
 
       if (this.pathType === 'horizontal') {
         const centerX = this.cx + this.offsetX + this.sweepProgress * this.span;
@@ -106,9 +107,8 @@
         const half = this.coilLength * 0.5;
         for (let i = 0; i <= steps; i += 1) {
           const t = i / steps;
-          const x = centerX - half + t * this.coilLength;
-          const wave = Math.sin(t * Math.PI * 5 + this.time * 7.5) * 6.5;
-          pts.push({ x, y: y + wave });
+          pts[i].x = centerX - half + t * this.coilLength;
+          pts[i].y = y + Math.sin(t * Math.PI * 5 + this.time * 7.5) * 6.5;
         }
         this.x = centerX;
         this.y = y;
@@ -118,9 +118,8 @@
         const half = this.coilLength * 0.5;
         for (let i = 0; i <= steps; i += 1) {
           const t = i / steps;
-          const y = centerY - half + t * this.coilLength;
-          const wave = Math.sin(t * Math.PI * 5 + this.time * 7.5) * 6.5;
-          pts.push({ x: x + wave, y });
+          pts[i].x = x + Math.sin(t * Math.PI * 5 + this.time * 7.5) * 6.5;
+          pts[i].y = centerY - half + t * this.coilLength;
         }
         this.x = x;
         this.y = centerY;
@@ -131,18 +130,13 @@
         for (let i = 0; i <= steps; i += 1) {
           const t = i / steps;
           const a = centerAngle - halfAng + t * this.coilLength;
-          const ripple = Math.sin(t * Math.PI * 6 + this.time * 7.5) * 6;
-          const r = this.orbitRadius + ripple;
-          pts.push({
-            x: this.cx + Math.cos(a) * r,
-            y: this.cy + Math.sin(a) * r,
-          });
+          const r = this.orbitRadius + Math.sin(t * Math.PI * 6 + this.time * 7.5) * 6;
+          pts[i].x = this.cx + Math.cos(a) * r;
+          pts[i].y = this.cy + Math.sin(a) * r;
         }
         this.x = this.cx + Math.cos(centerAngle) * this.orbitRadius;
         this.y = this.cy + Math.sin(centerAngle) * this.orbitRadius;
       }
-
-      this.points = pts;
     }
 
     /**

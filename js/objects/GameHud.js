@@ -259,7 +259,6 @@
       const P = Horology.PALETTE;
       const FONTS = Horology.FONTS;
       const { traceRoundedRect } = Horology.Draw;
-      const cx = context.width * 0.5;
 
       const barX = 258;
       const barW = 716;
@@ -363,8 +362,6 @@
         ctx.restore();
       }
 
-      // Subtle center mark anchor (unused var guard)
-      void cx;
       ctx.restore();
     }
 

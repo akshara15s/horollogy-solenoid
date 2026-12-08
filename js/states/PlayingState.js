@@ -76,6 +76,19 @@
     }
 
     /**
+     * Cleans up virtual touch holds and cursor feedback when exiting active play.
+     * @param {Object} context
+     */
+    exit(context) {
+      if (context && context.input) {
+        if (context.input.virtualKeysDown) {
+          context.input.virtualKeysDown.clear();
+        }
+        context.input.setCursor('default');
+      }
+    }
+
+    /**
      * Resets or resumes gameplay state.
      * @param {Object} context
      * @param {Object} [payload]
@@ -1100,7 +1113,6 @@
 
       // Complete Game HUD
       if (this.hud) {
-        const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
         this.hud.render(ctx, context, {
           level: this.level,
           levelName: cfg.name,
