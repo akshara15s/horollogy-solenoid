@@ -28,6 +28,7 @@
       this.particles = null;
       this.bgGears = [];
       this.plungers = [];
+      this.pinLocks = [];
       this.selectedPlungerIndex = 0;
       this.sequence = [];
       this.sequenceIndex = 0;
@@ -124,6 +125,7 @@
       });
 
       this._generateSequence();
+      this._buildPinLocks(cx, cy);
 
       this.hud = new Horology.GameHud({
         onLevels: () => {
@@ -175,6 +177,54 @@
     }
 
     /**
+     * Instantiates mechanical PinLock objects fanned neatly along each
+     * corresponding plunger's radial sector.
+     * @param {number} cx
+     * @param {number} cy
+     * @private
+     */
+    _buildPinLocks(cx, cy) {
+      const groups = [[], [], []];
+      for (let i = 0; i < this.sequence.length; i += 1) {
+        groups[this.sequence[i]].push(i);
+      }
+
+      this.pinLocks = new Array(this.sequence.length);
+      for (let pIndex = 0; pIndex < groups.length; pIndex += 1) {
+        const stepIndices = groups[pIndex];
+        const plunger = this.plungers[pIndex];
+        const count = stepIndices.length;
+        for (let slot = 0; slot < count; slot += 1) {
+          const stepIndex = stepIndices[slot];
+          const fanOffset = (slot - (count - 1) * 0.5) * 0.34;
+          this.pinLocks[stepIndex] = new Horology.PinLock({
+            stepIndex,
+            plunger,
+            cx,
+            cy,
+            angle: plunger.angle + fanOffset,
+            radius: 96,
+          });
+        }
+      }
+    }
+
+    /**
+     * Returns the number of unlocked PinLock mechanisms.
+     * @returns {number}
+     * @private
+     */
+    _getUnlockedPinLockCount() {
+      let count = 0;
+      for (let i = 0; i < this.pinLocks.length; i += 1) {
+        if (this.pinLocks[i] && this.pinLocks[i].unlocked) {
+          count += 1;
+        }
+      }
+      return count;
+    }
+
+    /**
      * Fires a magnetic plunger and evaluates it against the active pulse sequence
      * and slipping mainspring coil hazard.
      * @param {number} index
@@ -215,14 +265,23 @@
 
       const expected = this.sequence[this.sequenceIndex];
       if (index === expected) {
+        const lock = this.pinLocks[this.sequenceIndex];
+        const newlyUnlocked = lock ? lock.unlock() : false;
+
         this.sequenceIndex += 1;
-        this.score += 100 * this.level;
+        if (newlyUnlocked) {
+          this.score += 100 * this.level;
+        }
         this.pulseActionTimer = this.pulseActionMax;
-        plunger.locked = true;
+
         if (this.particles) {
           this.particles.emitBurst(plunger.x, plunger.y, plunger.fill, 14);
+          if (lock) {
+            this.particles.emitBurst(lock.x, lock.y, Horology.PALETTE.mintGreen, 10);
+          }
         }
-        this.statusToast = `Pin-lock ${this.sequenceIndex}/${this.sequence.length} engaged!`;
+        const unlockedCount = this._getUnlockedPinLockCount();
+        this.statusToast = `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
         this.toastTimer = 1.6;
 
         if (this.sequenceIndex >= this.sequence.length) {
@@ -246,8 +305,8 @@
         }
         this.statusToast = 'Wrong pulse order! Sequence reset.';
         this.toastTimer = 2.0;
-        for (let i = 0; i < this.plungers.length; i += 1) {
-          this.plungers[i].locked = false;
+        for (let i = 0; i < this.pinLocks.length; i += 1) {
+          this.pinLocks[i].reset();
         }
         if (this.integrity <= 0) {
           context.stateManager.change('game-over', {
@@ -354,6 +413,13 @@
         }
       }
 
+      // Update pin-locks
+      for (let i = 0; i < this.pinLocks.length; i += 1) {
+        const lock = this.pinLocks[i];
+        lock.isCurrentTarget = i === this.sequenceIndex;
+        lock.update(dt, context);
+      }
+
       if (input.wasKeyPressed('Space')) {
         this._triggerPlunger(this.selectedPlungerIndex, context);
       }
@@ -398,6 +464,11 @@
       // Central gravity compass & solenoid core
       this._renderGravityCore(ctx, cx, cy);
 
+      // Mechanical pin-locks connected to plungers
+      for (let i = 0; i < this.pinLocks.length; i += 1) {
+        this.pinLocks[i].render(ctx);
+      }
+
       // Magnetic plungers
       for (let i = 0; i < this.plungers.length; i += 1) {
         this.plungers[i].render(ctx);
@@ -408,13 +479,14 @@
       // Complete Game HUD
       if (this.hud) {
         const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+        const unlockedCount = this._getUnlockedPinLockCount();
         this.hud.render(ctx, context, {
           level: this.level,
           levelName: cfg.name,
           score: this.score,
-          activatedCount: this.sequenceIndex,
-          remainingCount: Math.max(0, this.sequence.length - this.sequenceIndex),
-          totalCount: this.sequence.length,
+          activatedCount: unlockedCount,
+          remainingCount: Math.max(0, this.pinLocks.length - unlockedCount),
+          totalCount: this.pinLocks.length,
           sequence: this.sequence,
           sequenceIndex: this.sequenceIndex,
           expectedPlungerIndex: this.sequence[this.sequenceIndex] || 0,
