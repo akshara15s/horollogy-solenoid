@@ -17,8 +17,8 @@
     },
     {
       id: 'select',
-      title: '2. Select a Plunger',
-      message: 'Press ← or → (or hover with mouse) to select a plunger.',
+      title: '2. Move & Select Plunger',
+      message: 'Move with A/D or ←/→, and hover mouse (or Q/E) to select a plunger.',
       needsAction: false,
       cta: 'Next →',
     },

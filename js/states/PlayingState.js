@@ -36,6 +36,7 @@
       this.particles = null;
       this.pulseEffects = null;
       this.tutorial = null;
+      this.player = null;
       this.chamberKick = 0;
       this.bgGears = [];
       this.plungers = [];
@@ -108,6 +109,14 @@
 
       this.pulseEffects = new Horology.PulseEffects();
       this.chamberKick = 0;
+      this.player = new Horology.PlayerBot({
+        x: cx,
+        y: cy + 126,
+        cx,
+        cy,
+        chamberRadius: 226,
+        radius: 16,
+      });
 
       this.bgGears = [
         new Horology.Gear({
@@ -520,14 +529,19 @@
         this.coilWave += dt * 4.2;
       }
 
-      // Keyboard plunger selection (Left/Right or A/D)
-      if (input.wasAnyKeyPressed(['ArrowLeft', 'KeyA'])) {
+      // Update PlayerBot smooth movement (A/D and arrow keys)
+      if (this.player) {
+        this.player.update(dt, context, this.gravityEngine.getDirection());
+      }
+
+      // Optional keyboard plunger cycling (Q/E) alongside mouse-based selection
+      if (input.wasKeyPressed('KeyQ')) {
         this.selectedPlungerIndex =
           (this.selectedPlungerIndex + this.plungers.length - 1) % this.plungers.length;
         if (Horology.Sound) {
           Horology.Sound.playClick();
         }
-      } else if (input.wasAnyKeyPressed(['ArrowRight', 'KeyD'])) {
+      } else if (input.wasKeyPressed('KeyE')) {
         this.selectedPlungerIndex =
           (this.selectedPlungerIndex + 1) % this.plungers.length;
         if (Horology.Sound) {
@@ -539,18 +553,39 @@
       const tutorialBlocking =
         this.tutorial && this.tutorial.active && this.tutorial.isBlockingGameplayInput();
 
-      // Update plunger animations and check keyboard / pointer triggers
+      // Update plunger animations, mouse-based selection, and triggers
       const expectedIndex = this.sequence[this.sequenceIndex];
+      let anyHovered = false;
       for (let i = 0; i < this.plungers.length; i += 1) {
         const plunger = this.plungers[i];
-        plunger.selected = i === this.selectedPlungerIndex;
-        plunger.isNextTarget = i === expectedIndex;
-
         const interaction = plunger.update(dt, context);
+
+        if (interaction.hovered) {
+          anyHovered = true;
+          this.selectedPlungerIndex = i;
+        }
 
         if (!tutorialBlocking && (input.wasKeyPressed(plunger.key) || interaction.clicked)) {
           this._triggerPlunger(i, context);
         }
+      }
+
+      // If no plunger is hovered by the mouse, let walking near a plunger select it too
+      if (!anyHovered && this.player) {
+        for (let i = 0; i < this.plungers.length; i += 1) {
+          const plunger = this.plungers[i];
+          const dx = this.player.x - plunger.x;
+          const dy = this.player.y - plunger.y;
+          if (dx * dx + dy * dy <= 54 * 54) {
+            this.selectedPlungerIndex = i;
+            break;
+          }
+        }
+      }
+
+      for (let i = 0; i < this.plungers.length; i += 1) {
+        this.plungers[i].selected = i === this.selectedPlungerIndex;
+        this.plungers[i].isNextTarget = i === expectedIndex;
       }
 
       // Update pin-locks
@@ -643,6 +678,11 @@
       // Magnetic plungers
       for (let i = 0; i < this.plungers.length; i += 1) {
         this.plungers[i].render(ctx);
+      }
+
+      // Mechanical player character
+      if (this.player) {
+        this.player.render(ctx, this.gravityAngle);
       }
 
       // Foreground pulse rings, travelling energy bolts & callouts
