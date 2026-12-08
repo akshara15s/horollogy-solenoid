@@ -21,6 +21,7 @@
       this.width = options.width || 1280;
       this.height = options.height || 720;
       this.time = 0;
+      this.maxBursts = options.maxBursts || 96;
       this.motes = this._createMotes(options.count || 24);
       this.bursts = [];
     }
@@ -60,17 +61,22 @@
       const P = Horology.PALETTE;
       const tint = color || P.goldLight;
       for (let i = 0; i < count; i += 1) {
+        if (this.bursts.length >= this.maxBursts) {
+          this.bursts.shift();
+        }
         const angle = (i / count) * Math.PI * 2 + (i % 2) * 0.15;
         const speed = 48 + (i % 4) * 24;
+        const life = 0.55 + (i % 3) * 0.12;
         this.bursts.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           radius: 3 + (i % 3) * 1.3,
-          life: 0.55 + (i % 3) * 0.12,
-          maxLife: 0.55 + (i % 3) * 0.12,
+          life,
+          maxLife: life,
           color: i % 2 === 0 ? tint : P.goldLight,
+          star: i % 3 === 0,
         });
       }
     }
@@ -131,11 +137,27 @@
       for (let i = 0; i < this.bursts.length; i += 1) {
         const b = this.bursts[i];
         const t = Math.max(0, b.life / b.maxLife);
+        const r = b.radius * (0.5 + 0.5 * t);
         ctx.globalAlpha = t * 0.9;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius * (0.5 + 0.5 * t), 0, Math.PI * 2);
         ctx.fillStyle = b.color;
-        ctx.fill();
+        if (b.star) {
+          const s = r * 1.75;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y - s);
+          ctx.lineTo(b.x + s * 0.34, b.y - s * 0.34);
+          ctx.lineTo(b.x + s, b.y);
+          ctx.lineTo(b.x + s * 0.34, b.y + s * 0.34);
+          ctx.lineTo(b.x, b.y + s);
+          ctx.lineTo(b.x - s * 0.34, b.y + s * 0.34);
+          ctx.lineTo(b.x - s, b.y);
+          ctx.lineTo(b.x - s * 0.34, b.y - s * 0.34);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }

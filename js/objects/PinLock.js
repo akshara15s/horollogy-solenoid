@@ -147,7 +147,15 @@
       }
 
       if (this.unlocked) {
-        drawSoftGlow(ctx, this.x, this.y, 26, 'rgba(191, 232, 213, 0.45)');
+        const breathe = 0.5 + 0.5 * Math.sin(this.time * 3.2 + this.stepIndex);
+        drawSoftGlow(ctx, this.x, this.y, 28 + breathe * 4, 'rgba(191, 232, 213, 0.52)');
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 22 + breathe * 2.5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(140, 199, 174, 0.42)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else if (this.unlockedSteps.size > 0) {
+        drawSoftGlow(ctx, this.x, this.y, 22, 'rgba(250, 234, 171, 0.36)');
       } else if (this.isCurrentTarget) {
         const pulse = 0.5 + 0.5 * Math.sin(this.time * 5.5);
         drawSoftGlow(ctx, this.x, this.y, 24 + pulse * 6, 'rgba(250, 234, 171, 0.55)');
@@ -180,14 +188,21 @@
       ctx.strokeStyle = P.goldDark;
       ctx.stroke();
 
-      // Jewel indicator socket
+      // Jewel indicator socket + specular glint
       ctx.beginPath();
       ctx.arc(9, 0, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = this.unlocked ? P.mintDeep : P.creamDeep;
+      ctx.fillStyle = this.unlocked ? P.mintDeep : this.unlockedSteps.size > 0 ? P.butterDeep : P.creamDeep;
       ctx.fill();
       ctx.strokeStyle = P.goldDark;
       ctx.lineWidth = 1.1;
       ctx.stroke();
+
+      if (this.unlocked || this.unlockedSteps.size > 0) {
+        ctx.beginPath();
+        ctx.arc(7.8, -1.2, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fill();
+      }
 
       ctx.restore();
 

@@ -7,6 +7,8 @@
 
   const Horology = (global.Horology = global.Horology || {});
 
+  const RGB_CACHE = {};
+
   /**
    * Manages transient magnetic pulse effects and continuous visual rhythm cues.
    */
@@ -72,6 +74,9 @@
      * @param {number} [duration=0.55]
      */
     spawnRing(x, y, maxRadius, color, duration = 0.55) {
+      if (this.rings.length >= 32) {
+        this.rings.shift();
+      }
       this.rings.push({
         x,
         y,
@@ -93,6 +98,9 @@
      * @param {string} strokeColor
      */
     spawnEnergyPulse(fromX, fromY, toX, toY, fillColor, strokeColor) {
+      if (this.energyPulses.length >= 24) {
+        this.energyPulses.shift();
+      }
       this.energyPulses.push({
         fromX,
         fromY,
@@ -113,6 +121,9 @@
      * @param {string} color
      */
     spawnCallout(x, y, text, color) {
+      if (this.floatingLabels.length >= 18) {
+        this.floatingLabels.shift();
+      }
       this.floatingLabels.push({
         x,
         y,
@@ -382,11 +393,22 @@
         ctx.stroke();
       }
 
-      // Travelling energy bolts
+      // Travelling energy bolts with luminous trailing wake
       for (let i = 0; i < this.energyPulses.length; i += 1) {
         const b = this.energyPulses[i];
         const x = b.fromX + (b.toX - b.fromX) * b.progress;
         const y = b.fromY + (b.toY - b.fromY) * b.progress;
+        const tailP = Math.max(0, b.progress - 0.28);
+        const tx = b.fromX + (b.toX - b.fromX) * tailP;
+        const ty = b.fromY + (b.toY - b.fromY) * tailP;
+
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(x, y);
+        ctx.strokeStyle = this._rgba(b.strokeColor, 0.55);
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(x, y, 12, 0, Math.PI * 2);
@@ -449,18 +471,25 @@
     }
 
     /**
-     * Converts hex color into rgba string.
+     * Converts hex color into rgba string using a cached RGB lookup table.
      * @private
      */
     _rgba(hex, alpha) {
-      const clean = (hex || '#d9b872').replace('#', '');
-      if (clean.length !== 6) {
-        return `rgba(217, 184, 114, ${alpha})`;
+      const key = hex || '#d9b872';
+      let rgb = RGB_CACHE[key];
+      if (!rgb) {
+        const clean = key.replace('#', '');
+        if (clean.length !== 6) {
+          rgb = '217, 184, 114';
+        } else {
+          const r = parseInt(clean.slice(0, 2), 16);
+          const g = parseInt(clean.slice(2, 4), 16);
+          const b = parseInt(clean.slice(4, 6), 16);
+          rgb = `${r}, ${g}, ${b}`;
+        }
+        RGB_CACHE[key] = rgb;
       }
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      return `rgba(${rgb}, ${alpha})`;
     }
   }
 

@@ -75,6 +75,7 @@
       this.pressed = false;
       this.hoverProgress = 0;
       this.pressProgress = 0;
+      this.clickFlash = 0;
       this.enabled = options.enabled !== undefined ? options.enabled : true;
     }
 
@@ -106,6 +107,7 @@
         if (input.pointer.justReleased) {
           if (this.pressed && over && typeof this.onClick === 'function') {
             clicked = true;
+            this.clickFlash = 1;
             this.onClick(this);
           }
           this.pressed = false;
@@ -122,6 +124,9 @@
       const speed = Math.min(1, dt * 14);
       this.hoverProgress += (hoverTarget - this.hoverProgress) * speed;
       this.pressProgress += (pressTarget - this.pressProgress) * speed;
+      if (this.clickFlash > 0) {
+        this.clickFlash = Math.max(0, this.clickFlash - dt * 3.8);
+      }
 
       return clicked;
     }
@@ -165,6 +170,17 @@
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.globalAlpha = 1;
+      }
+
+      // Click ripple pulse animation
+      if (this.clickFlash > 0.02) {
+        const expand = (1 - this.clickFlash) * 10;
+        traceRoundedRect(ctx, x - expand, y - expand, w + expand * 2, h + expand * 2, this.radius + 4);
+        ctx.strokeStyle = style.border;
+        ctx.globalAlpha = this.clickFlash * 0.55;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.globalAlpha = this.enabled ? 1 : 0.55;
       }
 
       // Base bevel / shadow plate

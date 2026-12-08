@@ -132,6 +132,18 @@
       ctx.lineWidth = 3;
       ctx.stroke();
 
+      // Delicate horological gear teeth around the iris ring
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (ringRadius + 2), Math.sin(a) * (ringRadius + 2));
+        ctx.lineTo(Math.cos(a) * (ringRadius + 8), Math.sin(a) * (ringRadius + 8));
+        ctx.strokeStyle = P.goldDark;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
       ctx.beginPath();
       ctx.arc(0, 0, ringRadius * 0.68, 0, Math.PI * 1.45);
       ctx.strokeStyle = P.blushDeep;

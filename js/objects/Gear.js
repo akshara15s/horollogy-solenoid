@@ -96,12 +96,30 @@
       ctx.strokeStyle = this.rimColor;
       ctx.stroke();
 
-      // Inner recessed track
+      // Inner recessed track & warm brass specular highlight arc
       ctx.beginPath();
       ctx.arc(0, 0, rInner, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(179, 141, 70, 0.45)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, (rRoot + rInner) * 0.5, -Math.PI * 0.85, -Math.PI * 0.25);
+      ctx.strokeStyle = 'rgba(255, 253, 248, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Subtle brass pin rivets along track on medium/large wheels
+      if (rRoot >= 26 && this.spokes > 0) {
+        const rivetR = (rRoot + rInner) * 0.5;
+        ctx.fillStyle = P.goldDark;
+        for (let s = 0; s < this.spokes; s += 1) {
+          const a = (s / this.spokes) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rivetR, Math.sin(a) * rivetR, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // Cutout spokes
       if (this.spokes > 0 && rInner > rHub + 8) {
