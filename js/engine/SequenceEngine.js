@@ -36,10 +36,23 @@
      * @param {number} length
      * @returns {number[]}
      */
-    generate(level, length) {
+    generate(level, length, nodeCount) {
       this.level = level || 1;
-      const targetLen = Math.max(3, length || 4);
+      if (nodeCount) {
+        this.nodeCount = nodeCount;
+      }
+      const targetLen = Math.max(2, length || 4);
       const seq = [];
+
+      // Level 1 uses a clear, welcoming linear order across the 2 introductory plungers
+      if (this.level === 1 && this.nodeCount === 2 && targetLen === 2) {
+        this.sequence = [0, 1];
+        this.currentIndex = 0;
+        this.mistakes = 0;
+        this.totalMistakes = 0;
+        this.streak = 0;
+        return this.sequence.slice();
+      }
 
       // Seed first N slots with a permutation of all plunger nodes so every plunger participates
       const basePool = [];

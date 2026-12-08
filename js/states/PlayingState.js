@@ -71,7 +71,10 @@
       this.coilWave = 0;
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
       this.pulseActionTimer = this.pulseActionMax;
-      this.statusToast = `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
+      this.statusToast =
+        this.levelConfig.plungerCount === 2
+          ? `${this.levelConfig.name}: Activate the 2 magnetic plungers in order!`
+          : `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
       this.toastTimer = 4.0;
 
       this.clockwork = new Horology.ClockworkEnvironment({
@@ -114,24 +117,39 @@
         }),
       ];
 
-      // Build 3 reusable MagneticPlunger objects around the watch dial
-      this.selectedPlungerIndex = 0;
-      this.plungers = PLUNGER_COLORS.map((cfg, index) => {
-        const angle = -Math.PI * 0.5 + ((index - 1) * Math.PI * 2) / 3;
-        return new Horology.MagneticPlunger({
-          index,
-          label: cfg.name,
-          fill: cfg.fill,
-          border: cfg.border,
-          key: cfg.key,
-          keyLabel: cfg.keyLabel,
-          cx,
-          cy,
-          angle,
-          orbitRadius: 172,
-          hitRadius: 46,
-        });
+      // Build MagneticPlunger nodes based on level config (2 opposite nodes for Level 1, 3 for Levels 2-3)
+      const plungerCount = this.levelConfig.plungerCount || 3;
+      this.sequenceEngine = new Horology.SequenceEngine({
+        nodeCount: plungerCount,
+        mistakesPerLife: 3,
       });
+
+      this.selectedPlungerIndex = 0;
+      this.plungers = [];
+      for (let index = 0; index < plungerCount; index += 1) {
+        const cfg = PLUNGER_COLORS[index];
+        const angle =
+          plungerCount === 2
+            ? index === 0
+              ? Math.PI
+              : 0
+            : -Math.PI * 0.5 + ((index - 1) * Math.PI * 2) / 3;
+        this.plungers.push(
+          new Horology.MagneticPlunger({
+            index,
+            label: cfg.name,
+            fill: cfg.fill,
+            border: cfg.border,
+            key: cfg.key,
+            keyLabel: cfg.keyLabel,
+            cx,
+            cy,
+            angle,
+            orbitRadius: 172,
+            hitRadius: 46,
+          })
+        );
+      }
 
       this._generateSequence();
       this._buildPinLocks(cx, cy);
@@ -178,7 +196,8 @@
      */
     _generateSequence() {
       const length = this.levelConfig ? this.levelConfig.pinLockGoal : Math.min(6, 3 + this.level);
-      this.sequence = this.sequenceEngine.generate(this.level, length);
+      const nodeCount = this.levelConfig ? this.levelConfig.plungerCount || 3 : 3;
+      this.sequence = this.sequenceEngine.generate(this.level, length, nodeCount);
       this.sequenceIndex = 0;
     }
 
@@ -246,31 +265,35 @@
       this.selectedPlungerIndex = index;
       plunger.activate();
 
-      // Check hazard overlap with slipping mainspring coil arc
-      const angleDiff = Math.abs(Math.atan2(
-        Math.sin(plunger.angle - this.coilAngle),
-        Math.cos(plunger.angle - this.coilAngle)
-      ));
+      const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
-      if (angleDiff < 0.34) {
-        this.integrity -= 1;
-        this.pulseActionTimer = this.pulseActionMax;
-        this.chamberKick = 1;
-        if (this.pulseEffects) {
-          this.pulseEffects.emitActivation(plunger, null, false);
+      // Check hazard overlap only when slipping mainspring hazard is active on this level
+      if (cfg.hasMainspringHazard !== false) {
+        const angleDiff = Math.abs(Math.atan2(
+          Math.sin(plunger.angle - this.coilAngle),
+          Math.cos(plunger.angle - this.coilAngle)
+        ));
+
+        if (angleDiff < 0.34) {
+          this.integrity -= 1;
+          this.pulseActionTimer = this.pulseActionMax;
+          this.chamberKick = 1;
+          if (this.pulseEffects) {
+            this.pulseEffects.emitActivation(plunger, null, false);
+          }
+          if (Horology.Sound) {
+            Horology.Sound.playHazard();
+          }
+          this.statusToast = 'Mainspring coil slipped against the plunger!';
+          this.toastTimer = 2.4;
+          if (this.integrity <= 0) {
+            context.stateManager.change('game-over', {
+              level: this.level,
+              score: this.score,
+            });
+          }
+          return;
         }
-        if (Horology.Sound) {
-          Horology.Sound.playHazard();
-        }
-        this.statusToast = 'Mainspring coil slipped against the plunger!';
-        this.toastTimer = 2.4;
-        if (this.integrity <= 0) {
-          context.stateManager.change('game-over', {
-            level: this.level,
-            score: this.score,
-          });
-        }
-        return;
       }
 
       const result = this.sequenceEngine.evaluate(index);
@@ -406,12 +429,18 @@
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
-      // Smoothly shift gravity direction inside the tilting pocketwatch
-      this.gravityAngle = Math.PI * 0.5 + Math.sin(this.time * cfg.gravitySpeed) * cfg.gravitySwing;
+      // Smoothly shift gravity direction inside the tilting pocketwatch (steady on Level 1)
+      if (cfg.gravitySwing > 0 && cfg.gravitySpeed > 0) {
+        this.gravityAngle = Math.PI * 0.5 + Math.sin(this.time * cfg.gravitySpeed) * cfg.gravitySwing;
+      } else {
+        this.gravityAngle = Math.PI * 0.5;
+      }
 
-      // Advance slipping mainspring coil arc around the perimeter
-      this.coilAngle = (this.coilAngle + dt * cfg.coilSpeed) % (Math.PI * 2);
-      this.coilWave += dt * 4.2;
+      // Advance slipping mainspring coil arc only when active on this level
+      if (cfg.hasMainspringHazard !== false) {
+        this.coilAngle = (this.coilAngle + dt * cfg.coilSpeed) % (Math.PI * 2);
+        this.coilWave += dt * 4.2;
+      }
 
       // Keyboard plunger selection (Left/Right or A/D)
       if (input.wasAnyKeyPressed(['ArrowLeft', 'KeyA'])) {
@@ -486,13 +515,17 @@
         this.clockwork.renderCaseAndPlates(ctx);
       }
 
-      // Slipping mainspring coil hazard arc clipped to interior dial
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, watchRadius - 30, 0, Math.PI * 2);
-      ctx.clip();
-      this._renderMainspringCoil(ctx, cx, cy, watchRadius - 42);
-      ctx.restore();
+      const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+
+      // Slipping mainspring coil hazard arc clipped to interior dial (hidden on Level 1)
+      if (cfg.hasMainspringHazard !== false) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, watchRadius - 30, 0, Math.PI * 2);
+        ctx.clip();
+        this._renderMainspringCoil(ctx, cx, cy, watchRadius - 42);
+        ctx.restore();
+      }
 
       // Rhythm ring & target sequence cues behind plungers/locks
       if (this.pulseEffects) {
