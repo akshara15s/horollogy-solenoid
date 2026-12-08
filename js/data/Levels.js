@@ -155,11 +155,15 @@
             ? parsed.settings
             : {};
         const rawVol = Number(rawSettings.volume);
+        const rawSfxVol = Number(rawSettings.sfxVolume);
+        const rawMusicVol = Number(rawSettings.musicVolume);
         const settings = {
           muted: typeof rawSettings.muted === 'boolean' ? rawSettings.muted : false,
           musicEnabled:
             typeof rawSettings.musicEnabled === 'boolean' ? rawSettings.musicEnabled : true,
           volume: Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 0.7,
+          sfxVolume: Number.isFinite(rawSfxVol) ? Math.max(0, Math.min(1, rawSfxVol)) : 0.85,
+          musicVolume: Number.isFinite(rawMusicVol) ? Math.max(0, Math.min(1, rawMusicVol)) : 0.65,
         };
 
         const victoryUnlocked =
@@ -194,6 +198,8 @@
           muted: false,
           musicEnabled: true,
           volume: 0.7,
+          sfxVolume: 0.85,
+          musicVolume: 0.65,
         },
       };
     }
@@ -232,6 +238,12 @@
       }
       if (typeof settings.volume === 'number' && Number.isFinite(settings.volume)) {
         cur.volume = Math.max(0, Math.min(1, settings.volume));
+      }
+      if (typeof settings.sfxVolume === 'number' && Number.isFinite(settings.sfxVolume)) {
+        cur.sfxVolume = Math.max(0, Math.min(1, settings.sfxVolume));
+      }
+      if (typeof settings.musicVolume === 'number' && Number.isFinite(settings.musicVolume)) {
+        cur.musicVolume = Math.max(0, Math.min(1, settings.musicVolume));
       }
       this.data.settings = cur;
       this._save();

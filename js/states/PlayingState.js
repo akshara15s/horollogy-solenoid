@@ -251,7 +251,7 @@
           if (Horology.Sound) {
             Horology.Sound.playClick();
           }
-          context.stateManager.change('paused');
+          context.stateManager.change('paused', { level: this.level });
         },
         onRestart: () => {
           if (Horology.Sound) {
@@ -763,7 +763,10 @@
       }
 
       if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
-        context.stateManager.change('paused');
+        if (Horology.Sound) {
+          Horology.Sound.playClick();
+        }
+        context.stateManager.change('paused', { level: this.level });
         return;
       }
       if (input.wasKeyPressed('KeyR')) {

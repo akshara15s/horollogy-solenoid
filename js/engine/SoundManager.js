@@ -24,9 +24,13 @@
       this.muted = false;
       this.musicEnabled = true;
       this.volume = 0.7; // [0, 1]
+      this.sfxVolume = 0.85; // [0, 1]
+      this.musicVolume = 0.65; // [0, 1]
 
       this.ctx = null;
       this.masterGain = null;
+      this.sfxGain = null;
+      this.musicGain = null;
       this.unlocked = false;
 
       this._bgmTimer = null;
@@ -87,14 +91,30 @@
     }
 
     /**
+     * @returns {number}
+     */
+    getSfxVolume() {
+      return this.sfxVolume;
+    }
+
+    /**
+     * @returns {number}
+     */
+    getMusicVolume() {
+      return this.musicVolume;
+    }
+
+    /**
      * Exports current audio settings for persistence.
-     * @returns {{ muted: boolean, musicEnabled: boolean, volume: number }}
+     * @returns {{ muted: boolean, musicEnabled: boolean, volume: number, sfxVolume: number, musicVolume: number }}
      */
     getSettings() {
       return {
         muted: this.muted,
         musicEnabled: this.musicEnabled,
         volume: this.volume,
+        sfxVolume: this.sfxVolume,
+        musicVolume: this.musicVolume,
       };
     }
 
@@ -115,12 +135,46 @@
       if (typeof settings.volume === 'number' && !Number.isNaN(settings.volume)) {
         this.volume = Math.max(0, Math.min(1, settings.volume));
       }
+      if (typeof settings.sfxVolume === 'number' && !Number.isNaN(settings.sfxVolume)) {
+        this.sfxVolume = Math.max(0, Math.min(1, settings.sfxVolume));
+      }
+      if (typeof settings.musicVolume === 'number' && !Number.isNaN(settings.musicVolume)) {
+        this.musicVolume = Math.max(0, Math.min(1, settings.musicVolume));
+      }
       this._syncMasterGain();
       if (this.muted || !this.musicEnabled) {
         this._stopMusicLoop();
       } else if (this.unlocked) {
         this._startMusicLoop();
       }
+    }
+
+    /**
+     * Sets SFX channel volume in [0, 1].
+     * @param {number} value
+     * @returns {number}
+     */
+    setSfxVolume(value) {
+      this.sfxVolume = Math.max(0, Math.min(1, Number(value) || 0));
+      this._syncMasterGain();
+      if (Horology.Progression && Horology.Progression.saveSettings) {
+        Horology.Progression.saveSettings(this.getSettings());
+      }
+      return this.sfxVolume;
+    }
+
+    /**
+     * Sets Music channel volume in [0, 1].
+     * @param {number} value
+     * @returns {number}
+     */
+    setMusicVolume(value) {
+      this.musicVolume = Math.max(0, Math.min(1, Number(value) || 0));
+      this._syncMasterGain();
+      if (Horology.Progression && Horology.Progression.saveSettings) {
+        Horology.Progression.saveSettings(this.getSettings());
+      }
+      return this.musicVolume;
     }
 
     /**
@@ -189,13 +243,23 @@
     }
 
     /**
-     * Updates Web Audio master gain node.
+     * Updates Web Audio master, SFX, and Music gain nodes.
      * @private
      */
     _syncMasterGain() {
-      if (this.masterGain && this.ctx) {
+      if (!this.ctx) {
+        return;
+      }
+      const now = this.ctx.currentTime;
+      if (this.masterGain) {
         const target = this.muted ? 0 : this.volume;
-        this.masterGain.gain.setValueAtTime(target, this.ctx.currentTime);
+        this.masterGain.gain.setValueAtTime(target, now);
+      }
+      if (this.sfxGain) {
+        this.sfxGain.gain.setValueAtTime(this.sfxVolume, now);
+      }
+      if (this.musicGain) {
+        this.musicGain.gain.setValueAtTime(this.musicEnabled ? this.musicVolume : 0, now);
       }
     }
 
@@ -216,8 +280,12 @@
         try {
           this.ctx = new AudioCtx();
           this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+          this.sfxGain = this.ctx.createGain();
+          this.musicGain = this.ctx.createGain();
+          this.sfxGain.connect(this.masterGain);
+          this.musicGain.connect(this.masterGain);
           this.masterGain.connect(this.ctx.destination);
+          this._syncMasterGain();
         } catch (err) {
           return null;
         }
@@ -229,14 +297,15 @@
     }
 
     /**
-     * Schedules a gentle synthesized tone routed through masterGain.
+     * Schedules a gentle synthesized tone routed through SFX or Music channel gain.
      * @private
      */
-    _tone(freq, duration, type = 'sine', volume = 0.08, delay = 0, slideToFreq = null) {
+    _tone(freq, duration, type = 'sine', volume = 0.08, delay = 0, slideToFreq = null, bus = 'sfx') {
       const ctx = this._ensureContext();
       if (!ctx || !this.masterGain) {
         return;
       }
+      const targetBus = bus === 'music' ? (this.musicGain || this.masterGain) : (this.sfxGain || this.masterGain);
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -251,7 +320,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(targetBus);
       osc.start(now);
       osc.stop(now + duration + 0.02);
     }
@@ -269,9 +338,9 @@
           return;
         }
         const freq = BGM_MELODY[this._bgmStep % BGM_MELODY.length];
-        this._tone(freq, 0.36, 'sine', 0.026, 0);
+        this._tone(freq, 0.36, 'sine', 0.026, 0, null, 'music');
         if (this._bgmStep % 4 === 0) {
-          this._tone(freq * 0.5, 0.52, 'triangle', 0.018, 0);
+          this._tone(freq * 0.5, 0.52, 'triangle', 0.018, 0, null, 'music');
         }
         this._bgmStep += 1;
       }, 480);

@@ -106,51 +106,65 @@
   class PausedState extends BaseOverlayState {
     constructor() {
       super({
-        eyebrow: 'ESCAPEMENT HALTED',
+        eyebrow: 'ESCAPEMENT HALTED • HAZARDS FROZEN',
         title: 'Game Paused',
         accentColor: Horology.PALETTE.lavender,
       });
-      this.cardHeight = 356;
+      this.cardWidth = 600;
+      this.cardHeight = 472;
+      this.currentLevel = 1;
     }
 
     /**
      * @param {Object} context
+     * @param {Object} [payload]
      */
-    enter(context) {
+    enter(context, payload = {}) {
       const cx = context.width * 0.5;
       const cy = context.height * 0.5;
-      this.subtitle = 'Press P, Esc, or Resume to wind the caliber back up.';
+      if (payload && payload.level) {
+        this.currentLevel = payload.level;
+      } else {
+        const playingState = context.stateManager && context.stateManager.get('playing');
+        this.currentLevel = (playingState && playingState.level) || 1;
+      }
+
+      const cfg = Horology.getLevelConfig(this.currentLevel);
+      this.subtitle = `Level ${this.currentLevel}: ${cfg.name}  •  Press P or Esc to Resume`;
+
       const sound = Horology.Sound;
       const muted = sound ? sound.isMuted() : false;
       const musicOn = sound && sound.isMusicEnabled ? sound.isMusicEnabled() : true;
-      const volPct = sound ? Math.round(sound.getVolume() * 100) : 70;
+      const sfxPct = sound && sound.getSfxVolume ? Math.round(sound.getSfxVolume() * 100) : 85;
+      const musicPct = sound && sound.getMusicVolume ? Math.round(sound.getMusicVolume() * 100) : 65;
 
-      const soundBtn = new Horology.UIButton({
-        x: cx - 185,
-        y: cy + 2,
+      const rowAudioY = cy - 42;
+      const muteBtn = new Horology.UIButton({
+        x: cx - 252,
+        y: rowAudioY,
         width: 118,
         height: 36,
-        label: muted ? 'SFX: Off' : 'SFX: On',
-        variant: muted ? 'cream' : 'mint',
-        fontSize: 13,
+        label: muted ? 'Mute: On' : 'Mute: Off',
+        variant: muted ? 'blush' : 'mint',
+        fontSize: 12.5,
         radius: 11,
         onClick: () => {
           if (sound) {
             const m = sound.toggleMute();
-            soundBtn.label = m ? 'SFX: Off' : 'SFX: On';
-            soundBtn.variant = m ? 'cream' : 'mint';
+            muteBtn.label = m ? 'Mute: On' : 'Mute: Off';
+            muteBtn.variant = m ? 'blush' : 'mint';
           }
         },
       });
 
       const musicBtn = new Horology.UIButton({
-        x: cx - 59,
-        y: cy + 2,
-        width: 122,
+        x: cx - 126,
+        y: rowAudioY,
+        width: 120,
         height: 36,
         label: musicOn ? 'Music: On' : 'Music: Off',
         variant: musicOn ? 'lavender' : 'cream',
-        fontSize: 13,
+        fontSize: 12.5,
         radius: 11,
         onClick: () => {
           if (sound && sound.toggleMusic) {
@@ -161,64 +175,97 @@
         },
       });
 
-      const volBtn = new Horology.UIButton({
-        x: cx + 71,
-        y: cy + 2,
-        width: 114,
+      const sfxVolBtn = new Horology.UIButton({
+        x: cx + 2,
+        y: rowAudioY,
+        width: 120,
         height: 36,
-        label: `Vol: ${volPct}%`,
+        label: `SFX: ${sfxPct}%`,
         variant: 'cream',
-        fontSize: 13,
+        fontSize: 12.5,
         radius: 11,
         onClick: () => {
-          if (sound && sound.stepVolume) {
-            const cur = sound.getVolume();
-            const next = cur >= 0.95 ? 0.25 : Math.min(1, cur + 0.25);
-            sound.setVolume(next);
+          if (sound && sound.setSfxVolume) {
+            const cur = sound.getSfxVolume();
+            const next = cur >= 0.95 ? 0.25 : Math.round(Math.min(1, cur + 0.25) * 100) / 100;
+            sound.setSfxVolume(next);
             sound.playClick();
-            volBtn.label = `Vol: ${Math.round(next * 100)}%`;
+            sfxVolBtn.label = `SFX: ${Math.round(next * 100)}%`;
           }
         },
       });
 
+      const musicVolBtn = new Horology.UIButton({
+        x: cx + 130,
+        y: rowAudioY,
+        width: 122,
+        height: 36,
+        label: `BGM: ${musicPct}%`,
+        variant: 'cream',
+        fontSize: 12.5,
+        radius: 11,
+        onClick: () => {
+          if (sound && sound.setMusicVolume) {
+            const cur = sound.getMusicVolume();
+            const next = cur >= 0.95 ? 0.25 : Math.round(Math.min(1, cur + 0.25) * 100) / 100;
+            sound.setMusicVolume(next);
+            sound.playClick();
+            musicVolBtn.label = `BGM: ${Math.round(next * 100)}%`;
+          }
+        },
+      });
+
+      const btnRow1Y = cy + 108;
+      const btnRow2Y = cy + 166;
       this.buttons = [
-        soundBtn,
+        muteBtn,
         musicBtn,
-        volBtn,
+        sfxVolBtn,
+        musicVolBtn,
         new Horology.UIButton({
-          x: cx - 185,
-          y: cy + 50,
-          width: 175,
-          height: 46,
+          x: cx - 236,
+          y: btnRow1Y,
+          width: 226,
+          height: 48,
           label: 'Resume',
           variant: 'primary',
-          fontSize: 18,
+          fontSize: 17.5,
+          radius: 15,
           onClick: () => context.stateManager.change('playing', { resume: true }),
         }),
         new Horology.UIButton({
           x: cx + 10,
-          y: cy + 50,
-          width: 175,
-          height: 46,
-          label: 'How to Play',
-          variant: 'lavender',
-          fontSize: 18,
+          y: btnRow1Y,
+          width: 226,
+          height: 48,
+          label: 'Restart Level',
+          variant: 'blush',
+          fontSize: 17.5,
+          radius: 15,
           onClick: () =>
-            context.stateManager.transitionTo('instructions', {
-              returnTo: 'paused',
-              returnPayload: {},
-            }),
+            context.stateManager.transitionTo('playing', { level: this.currentLevel }),
         }),
         new Horology.UIButton({
-          x: cx - 110,
-          y: cy + 108,
-          width: 220,
+          x: cx - 236,
+          y: btnRow2Y,
+          width: 226,
           height: 44,
-          label: '← Level Select',
-          variant: 'cream',
+          label: 'Level Select',
+          variant: 'lavender',
           fontSize: 16,
           radius: 14,
           onClick: () => context.stateManager.transitionTo('level-select'),
+        }),
+        new Horology.UIButton({
+          x: cx + 10,
+          y: btnRow2Y,
+          width: 226,
+          height: 44,
+          label: 'Main Menu',
+          variant: 'cream',
+          fontSize: 16,
+          radius: 14,
+          onClick: () => context.stateManager.transitionTo('menu'),
         }),
       ];
     }
@@ -230,8 +277,65 @@
     update(dt, context) {
       super.update(dt, context);
       if (context.input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
+        if (Horology.Sound) {
+          Horology.Sound.playClick();
+        }
         context.stateManager.change('playing', { resume: true });
       }
+    }
+
+    /**
+     * Renders Audio Settings section label and Controls Reference inside the Pause modal.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} context
+     */
+    render(ctx, context) {
+      super.render(ctx, context);
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+      const cy = context.height * 0.5;
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText('AUDIO & VOLUME SETTINGS', cx, cy - 58);
+
+      // Inline Controls Reference Card
+      const boxX = cx - 252;
+      const boxY = cy + 6;
+      const boxW = 504;
+      const boxH = 88;
+      traceRoundedRect(ctx, boxX, boxY, boxW, boxH, 14);
+      ctx.fillStyle = 'rgba(214, 204, 242, 0.24)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.lavenderDeep;
+      ctx.stroke();
+
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText('CONTROLS REFERENCE', cx, boxY + 17);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `600 12.5px ${FONTS.ui}`;
+      ctx.fillText(
+        'Move: A / D or ← / →   •   Select Plunger: Mouse or Q / E   •   Activate: Space / Click / 1–4',
+        cx,
+        boxY + 43
+      );
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.font = `600 12px ${FONTS.ui}`;
+      ctx.fillText(
+        'Pause / Resume: P or Esc   •   Restart Caliber: R   •   Mute Audio: M',
+        cx,
+        boxY + 67
+      );
+      ctx.restore();
     }
   }
 
