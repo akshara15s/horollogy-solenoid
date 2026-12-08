@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1458 – Horology Solenoid</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="stage-shell" aria-label="G1458 Horology Solenoid Game Stage">
+    <div class="canvas-frame">
+      <canvas
+        id="game-canvas"
+        width="1280"
+        height="720"
+        aria-label="Horology Solenoid Interactive Canvas"
+      >
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+    </div>
+  </main>
+
+  <!-- Core Theme & Utilities -->
+  <script defer src="js/theme.js"></script>
+
+  <!-- Engine Layer -->
+  <script defer src="js/engine/GameObject.js"></script>
+  <script defer src="js/engine/InputManager.js"></script>
+  <script defer src="js/engine/StateManager.js"></script>
+  <script defer src="js/engine/CanvasEngine.js"></script>
+
+  <!-- Reusable Game Objects -->
+  <script defer src="js/objects/Gear.js"></script>
+  <script defer src="js/objects/UIButton.js"></script>
+
+  <!-- Game States -->
+  <script defer src="js/states/MenuState.js"></script>
+  <script defer src="js/states/PlayingState.js"></script>
+  <script defer src="js/states/OverlayStates.js"></script>
+
+  <!-- Bootstrap -->
+  <script defer src="js/main.js"></script>
+</body>
+</html>
