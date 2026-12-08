@@ -12,6 +12,10 @@
       throw new Error('Could not find #game-canvas element.');
     }
 
+    if (Horology.Sound && Horology.Progression && Horology.Progression.getSettings) {
+      Horology.Sound.applySettings(Horology.Progression.getSettings());
+    }
+
     const engine = new Horology.CanvasEngine({
       canvas,
       logicalWidth: 1280,

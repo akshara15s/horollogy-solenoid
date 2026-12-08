@@ -101,41 +101,150 @@
      * @private
      */
     _load() {
-      const defaults = {
-        unlockedLevel: 1,
-        completedLevels: [],
-        bestScores: {},
-        bestStars: {},
-        victoryUnlocked: false,
-      };
+      const defaults = this._createDefaultData();
       try {
         const raw = global.localStorage ? global.localStorage.getItem(STORAGE_KEY) : null;
         if (!raw) {
           return defaults;
         }
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           return defaults;
         }
-        const unlocked = Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1));
+
+        const rawUnlocked = Number(parsed.unlockedLevel);
+        const unlocked = Number.isFinite(rawUnlocked)
+          ? Math.max(1, Math.min(LEVELS.length, Math.floor(rawUnlocked)))
+          : 1;
+
         const completed = Array.isArray(parsed.completedLevels)
-          ? parsed.completedLevels.filter((id) => LEVELS.some((lvl) => lvl.id === id))
+          ? Array.from(
+              new Set(
+                parsed.completedLevels
+                  .map((id) => Number(id))
+                  .filter((id) => LEVELS.some((lvl) => lvl.id === id))
+              )
+            )
           : [];
-        const bestScores =
-          parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {};
-        const bestStars =
-          parsed.bestStars && typeof parsed.bestStars === 'object' ? parsed.bestStars : {};
-        const victoryUnlocked = Boolean(parsed.victoryUnlocked) || completed.includes(LEVELS.length);
+
+        const bestScores = {};
+        if (parsed.bestScores && typeof parsed.bestScores === 'object' && !Array.isArray(parsed.bestScores)) {
+          for (let i = 0; i < LEVELS.length; i += 1) {
+            const id = LEVELS[i].id;
+            const val = Number(parsed.bestScores[id]);
+            if (Number.isFinite(val) && val >= 0) {
+              bestScores[id] = Math.floor(val);
+            }
+          }
+        }
+
+        const bestStars = {};
+        if (parsed.bestStars && typeof parsed.bestStars === 'object' && !Array.isArray(parsed.bestStars)) {
+          for (let i = 0; i < LEVELS.length; i += 1) {
+            const id = LEVELS[i].id;
+            const val = Number(parsed.bestStars[id]);
+            if (Number.isFinite(val) && val >= 0) {
+              bestStars[id] = Math.max(0, Math.min(3, Math.floor(val)));
+            }
+          }
+        }
+
+        const rawSettings =
+          parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+            ? parsed.settings
+            : {};
+        const rawVol = Number(rawSettings.volume);
+        const settings = {
+          muted: typeof rawSettings.muted === 'boolean' ? rawSettings.muted : false,
+          musicEnabled:
+            typeof rawSettings.musicEnabled === 'boolean' ? rawSettings.musicEnabled : true,
+          volume: Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 0.7,
+        };
+
+        const victoryUnlocked =
+          Boolean(parsed.victoryUnlocked) || completed.includes(LEVELS.length);
+
         return {
           unlockedLevel: unlocked,
           completedLevels: completed,
           bestScores,
           bestStars,
           victoryUnlocked,
+          settings,
         };
       } catch (err) {
         return defaults;
       }
+    }
+
+    /**
+     * Creates clean default save data structure.
+     * @returns {Object}
+     * @private
+     */
+    _createDefaultData() {
+      return {
+        unlockedLevel: 1,
+        completedLevels: [],
+        bestScores: {},
+        bestStars: {},
+        victoryUnlocked: false,
+        settings: {
+          muted: false,
+          musicEnabled: true,
+          volume: 0.7,
+        },
+      };
+    }
+
+    /**
+     * Reloads saved progression & settings from localStorage (useful on init or tests).
+     * @returns {Object}
+     */
+    reload() {
+      this.data = this._load();
+      return this.data;
+    }
+
+    /**
+     * Returns saved audio/gameplay settings.
+     * @returns {{ muted: boolean, musicEnabled: boolean, volume: number }}
+     */
+    getSettings() {
+      return Object.assign({}, this.data.settings || this._createDefaultData().settings);
+    }
+
+    /**
+     * Saves updated audio/gameplay settings to localStorage.
+     * @param {Object} settings
+     */
+    saveSettings(settings) {
+      if (!settings || typeof settings !== 'object') {
+        return;
+      }
+      const cur = this.getSettings();
+      if (typeof settings.muted === 'boolean') {
+        cur.muted = settings.muted;
+      }
+      if (typeof settings.musicEnabled === 'boolean') {
+        cur.musicEnabled = settings.musicEnabled;
+      }
+      if (typeof settings.volume === 'number' && Number.isFinite(settings.volume)) {
+        cur.volume = Math.max(0, Math.min(1, settings.volume));
+      }
+      this.data.settings = cur;
+      this._save();
+    }
+
+    /**
+     * Resets level progression (unlocked levels, completions, stars, best scores)
+     * while preserving audio settings.
+     */
+    resetProgress() {
+      const keptSettings = this.getSettings();
+      this.data = this._createDefaultData();
+      this.data.settings = keptSettings;
+      this._save();
     }
 
     /**

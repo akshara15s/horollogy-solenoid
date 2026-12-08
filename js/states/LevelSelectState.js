@@ -20,6 +20,11 @@
       this.cardButtons = [];
       this.backButton = null;
       this.guideButton = null;
+      this.victoryButton = null;
+      this.resetButton = null;
+      this.confirmResetBtn = null;
+      this.cancelResetBtn = null;
+      this.confirmingReset = false;
       this.hoveredCardIndex = -1;
     }
 
@@ -33,6 +38,7 @@
       const progression = Horology.Progression;
       this.time = 0;
       this.hoveredCardIndex = -1;
+      this.confirmingReset = false;
       this.particles = new Horology.AmbientParticles({
         width: context.width,
         height: context.height,
@@ -118,6 +124,61 @@
             })
           : null;
 
+      this.resetButton = new Horology.UIButton({
+        x: context.width - 216,
+        y: 656,
+        width: 148,
+        height: 40,
+        label: 'Reset Progress',
+        variant: 'blush',
+        fontSize: 13.5,
+        radius: 13,
+        onClick: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
+          this.confirmingReset = true;
+        },
+      });
+
+      const cx = context.width * 0.5;
+      const cy = context.height * 0.5;
+      this.confirmResetBtn = new Horology.UIButton({
+        x: cx - 164,
+        y: cy + 44,
+        width: 152,
+        height: 46,
+        label: 'Confirm Reset',
+        variant: 'blush',
+        fontSize: 15,
+        radius: 14,
+        onClick: () => {
+          Horology.Progression.resetProgress();
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
+          this.confirmingReset = false;
+          this.enter(context);
+        },
+      });
+
+      this.cancelResetBtn = new Horology.UIButton({
+        x: cx + 12,
+        y: cy + 44,
+        width: 152,
+        height: 46,
+        label: 'Cancel',
+        variant: 'cream',
+        fontSize: 15,
+        radius: 14,
+        onClick: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
+          this.confirmingReset = false;
+        },
+      });
+
       this.cardRects = [];
       this.cardButtons = [];
 
@@ -181,10 +242,22 @@
         this.particles.update(dt);
       }
 
+      if (this.confirmingReset) {
+        this.confirmResetBtn.update(dt, context);
+        this.cancelResetBtn.update(dt, context);
+        if (input.wasAnyKeyPressed(['Escape', 'Backspace'])) {
+          this.confirmingReset = false;
+        }
+        return;
+      }
+
       this.backButton.update(dt, context);
       this.guideButton.update(dt, context);
       if (this.victoryButton) {
         this.victoryButton.update(dt, context);
+      }
+      if (this.resetButton) {
+        this.resetButton.update(dt, context);
       }
 
       this.hoveredCardIndex = -1;
@@ -286,19 +359,78 @@
       if (this.victoryButton) {
         this.victoryButton.render(ctx);
       }
+      if (this.resetButton) {
+        this.resetButton.render(ctx);
+      }
 
-      // Footer hint
+      // Footer hint shifted slightly left so Reset Progress has clean breathing room
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = P.warmInkMuted;
-      ctx.font = `600 12.5px ${FONTS.mono}`;
+      ctx.font = `600 12px ${FONTS.mono}`;
       ctx.fillText(
-        'CLICK A CALIBER CARD OR USE ← / → + ENTER   •   ESC: BACK TO TITLE',
-        cx,
-        674
+        'CLICK A CALIBER OR USE ← / → + ENTER   •   ESC: BACK TO TITLE',
+        cx - 60,
+        676
       );
       ctx.restore();
+
+      if (this.confirmingReset) {
+        this._renderResetConfirmation(ctx, context);
+      }
+    }
+
+    /**
+     * Renders the in-canvas confirmation modal for resetting saved progression.
+     * @private
+     */
+    _renderResetConfirmation(ctx, context) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+      const cy = context.height * 0.5;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(252, 247, 238, 0.78)';
+      ctx.fillRect(0, 0, context.width, context.height);
+
+      const w = 430;
+      const h = 230;
+      const x = cx - w * 0.5;
+      const y = cy - h * 0.5;
+
+      traceRoundedRect(ctx, x + 3, y + 7, w, h, 24);
+      ctx.fillStyle = P.shadowSoft;
+      ctx.fill();
+
+      traceRoundedRect(ctx, x, y, w, h, 24);
+      ctx.fillStyle = P.ivory;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      traceRoundedRect(ctx, x + 16, y + 16, w - 32, 10, 5);
+      ctx.fillStyle = P.blushPink;
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 24px ${FONTS.display}`;
+      ctx.fillText('Reset Saved Progress?', cx, y + 60);
+
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.font = `600 14px ${FONTS.ui}`;
+      ctx.fillText('This clears unlocked calibers, stars, and best scores.', cx, y + 98);
+      ctx.fillText('Your audio settings will be preserved.', cx, y + 120);
+
+      ctx.restore();
+
+      this.confirmResetBtn.render(ctx);
+      this.cancelResetBtn.render(ctx);
     }
 
     /**

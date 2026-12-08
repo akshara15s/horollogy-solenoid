@@ -131,6 +131,9 @@
     setVolume(value) {
       this.volume = Math.max(0, Math.min(1, Number(value) || 0));
       this._syncMasterGain();
+      if (Horology.Progression && Horology.Progression.saveSettings) {
+        Horology.Progression.saveSettings(this.getSettings());
+      }
       return this.volume;
     }
 
@@ -161,6 +164,9 @@
           this._startMusicLoop();
         }
       }
+      if (Horology.Progression && Horology.Progression.saveSettings) {
+        Horology.Progression.saveSettings(this.getSettings());
+      }
       return this.muted;
     }
 
@@ -175,6 +181,9 @@
       } else if (this.unlocked) {
         this._ensureContext();
         this._startMusicLoop();
+      }
+      if (Horology.Progression && Horology.Progression.saveSettings) {
+        Horology.Progression.saveSettings(this.getSettings());
       }
       return this.musicEnabled;
     }
