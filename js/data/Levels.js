@@ -168,6 +168,8 @@
 
         const victoryUnlocked =
           Boolean(parsed.victoryUnlocked) || completed.includes(LEVELS.length);
+        const finalVictoryCompleted =
+          Boolean(parsed.finalVictoryCompleted) || victoryUnlocked;
 
         return {
           unlockedLevel: unlocked,
@@ -175,6 +177,7 @@
           bestScores,
           bestStars,
           victoryUnlocked,
+          finalVictoryCompleted,
           settings,
         };
       } catch (err) {
@@ -194,6 +197,7 @@
         bestScores: {},
         bestStars: {},
         victoryUnlocked: false,
+        finalVictoryCompleted: false,
         settings: {
           muted: false,
           musicEnabled: true,
@@ -318,6 +322,22 @@
      */
     isVictoryUnlocked() {
       return Boolean(this.data.victoryUnlocked) || this.isCompleted(LEVELS.length);
+    }
+
+    /**
+     * @returns {boolean}
+     */
+    isFinalVictoryCompleted() {
+      return Boolean(this.data.finalVictoryCompleted) || this.isVictoryUnlocked();
+    }
+
+    /**
+     * Explicitly persists final campaign completion status to localStorage.
+     */
+    saveFinalCompletion() {
+      this.data.victoryUnlocked = true;
+      this.data.finalVictoryCompleted = true;
+      this._save();
     }
 
     /**
