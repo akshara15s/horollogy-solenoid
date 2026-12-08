@@ -30,6 +30,10 @@
       this.plungers = [];
       this.pinLocks = [];
       this.selectedPlungerIndex = 0;
+      this.sequenceEngine = new Horology.SequenceEngine({
+        nodeCount: PLUNGER_COLORS.length,
+        mistakesPerLife: 3,
+      });
       this.sequence = [];
       this.sequenceIndex = 0;
       this.coilAngle = 0;
@@ -169,10 +173,7 @@
      */
     _generateSequence() {
       const length = this.levelConfig ? this.levelConfig.pinLockGoal : Math.min(6, 3 + this.level);
-      this.sequence = [];
-      for (let i = 0; i < length; i += 1) {
-        this.sequence.push((i + this.level - 1) % PLUNGER_COLORS.length);
-      }
+      this.sequence = this.sequenceEngine.generate(this.level, length);
       this.sequenceIndex = 0;
     }
 
@@ -263,14 +264,14 @@
         return;
       }
 
-      const expected = this.sequence[this.sequenceIndex];
-      if (index === expected) {
-        const lock = this.pinLocks[this.sequenceIndex];
+      const result = this.sequenceEngine.evaluate(index);
+      if (result.correct) {
+        const lock = this.pinLocks[result.stepIndex];
         const newlyUnlocked = lock ? lock.unlock() : false;
 
-        this.sequenceIndex += 1;
+        this.sequenceIndex = this.sequenceEngine.currentIndex;
         if (newlyUnlocked) {
-          this.score += 100 * this.level;
+          this.score += result.scoreDelta;
         }
         this.pulseActionTimer = this.pulseActionMax;
 
@@ -281,10 +282,13 @@
           }
         }
         const unlockedCount = this._getUnlockedPinLockCount();
-        this.statusToast = `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
-        this.toastTimer = 1.6;
+        this.statusToast =
+          result.streak >= 2
+            ? `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked! (${result.streak}x streak)`
+            : `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
+        this.toastTimer = 1.8;
 
-        if (this.sequenceIndex >= this.sequence.length) {
+        if (result.complete) {
           if (Horology.Sound) {
             Horology.Sound.playComplete();
           }
@@ -297,17 +301,21 @@
           Horology.Sound.playPinLock(index);
         }
       } else {
-        this.sequenceIndex = 0;
-        this.integrity -= 1;
-        this.pulseActionTimer = this.pulseActionMax;
+        this.score = Math.max(0, this.score + result.scoreDelta);
+        this.pulseActionTimer = Math.max(1.2, this.pulseActionTimer - result.timerPenalty);
         if (Horology.Sound) {
           Horology.Sound.playHazard();
         }
-        this.statusToast = 'Wrong pulse order! Sequence reset.';
-        this.toastTimer = 2.0;
-        for (let i = 0; i < this.pinLocks.length; i += 1) {
-          this.pinLocks[i].reset();
+
+        const expectedCfg = PLUNGER_COLORS[result.expectedNode] || PLUNGER_COLORS[0];
+        if (result.lifeLost) {
+          this.integrity -= 1;
+          this.statusToast = `3 mistakes reached (-1 life). Next: [${expectedCfg.keyLabel}] ${expectedCfg.name}!`;
+        } else {
+          this.statusToast = `Almost! Try [${expectedCfg.keyLabel}] ${expectedCfg.name} next (Mistake ${result.mistakesInBuffer}/${result.mistakesPerLife})`;
         }
+        this.toastTimer = 2.4;
+
         if (this.integrity <= 0) {
           context.stateManager.change('game-over', {
             level: this.level,
@@ -495,6 +503,9 @@
           gravityAngle: this.gravityAngle,
           pulseTimer: this.pulseActionTimer,
           pulseMaxTime: this.pulseActionMax,
+          mistakesInBuffer: this.sequenceEngine.mistakes,
+          mistakesPerLife: this.sequenceEngine.mistakesPerLife,
+          streak: this.sequenceEngine.streak,
           statusToast: this.statusToast,
           toastTimer: this.toastTimer,
         });

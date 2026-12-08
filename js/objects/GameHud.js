@@ -428,12 +428,12 @@
       ctx.fillText(`${gravInfo.label} (${gravInfo.degrees}°)`, cx, 324);
       ctx.restore();
 
-      // Card 2: Next Target & Shortcuts
-      this._renderWingCard(ctx, x, 382, w, 162, 'NEXT PULSE TARGET', P.skyBlue, P.skyDeep);
+      // Card 2: Next Target, Mistake Cushion & Shortcuts
+      this._renderWingCard(ctx, x, 382, w, 174, 'NEXT PULSE TARGET', P.skyBlue, P.skyDeep);
 
       const nextCfg = state.plungerColors[state.expectedPlungerIndex];
       if (nextCfg) {
-        traceRoundedRect(ctx, x + 22, 444, w - 44, 48, 14);
+        traceRoundedRect(ctx, x + 22, 434, w - 44, 46, 14);
         ctx.fillStyle = nextCfg.fill;
         ctx.fill();
         ctx.lineWidth = 2;
@@ -443,15 +443,21 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = P.warmInk;
-        ctx.font = `700 16px ${FONTS.ui}`;
-        ctx.fillText(`Key [${nextCfg.keyLabel}] • ${nextCfg.name} Plunger`, cx, 468);
+        ctx.font = `700 15.5px ${FONTS.ui}`;
+        ctx.fillText(`Key [${nextCfg.keyLabel}] • ${nextCfg.name} Plunger`, cx, 457);
       }
 
+      const mistakes = state.mistakesInBuffer || 0;
+      const maxMistakes = state.mistakesPerLife || 3;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = mistakes > 0 ? '#9c5a6c' : P.warmInkSoft;
+      ctx.font = `700 12px ${FONTS.mono}`;
+      ctx.fillText(`MISTAKE BUFFER: ${mistakes} / ${maxMistakes}`, cx, 502);
+
       ctx.fillStyle = P.warmInkMuted;
-      ctx.font = `600 11.5px ${FONTS.mono}`;
-      ctx.fillText('P: PAUSE  •  R: RESTART  •  M: MUTE', cx, 518);
+      ctx.font = `600 11px ${FONTS.mono}`;
+      ctx.fillText('←/→ + SPACE OR 1/2/3  •  P PAUSE', cx, 530);
     }
 
     /**
