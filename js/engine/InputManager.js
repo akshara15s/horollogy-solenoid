@@ -23,8 +23,10 @@
       this.logicalHeight = logicalHeight;
 
       this.keysDown = new Set();
+      this.virtualKeysDown = new Set();
       this.keysJustPressed = new Set();
       this.keysJustReleased = new Set();
+      this.hasTouchInput = false;
 
       this.pointer = {
         x: logicalWidth * 0.5,
@@ -79,15 +81,31 @@
 
       listen(global, 'blur', () => {
         this.keysDown.clear();
+        this.virtualKeysDown.clear();
         this.pointer.down = false;
       });
 
+      const preventTouchScroll = (event) => {
+        this.hasTouchInput = true;
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+      };
+      listen(this.canvas, 'touchstart', preventTouchScroll, { passive: false });
+      listen(this.canvas, 'touchmove', preventTouchScroll, { passive: false });
+
       listen(this.canvas, 'pointermove', (event) => {
+        if (event.pointerType === 'touch') {
+          this.hasTouchInput = true;
+        }
         this._updatePointerPosition(event);
         this.pointer.inside = true;
       });
 
       listen(this.canvas, 'pointerdown', (event) => {
+        if (event.pointerType === 'touch') {
+          this.hasTouchInput = true;
+        }
         if (event.button !== 0 && event.pointerType === 'mouse') {
           return;
         }
@@ -108,6 +126,14 @@
           this.pointer.justReleased = true;
         }
         this.pointer.down = false;
+      });
+
+      listen(global, 'pointercancel', () => {
+        if (this.pointer.down) {
+          this.pointer.justReleased = true;
+        }
+        this.pointer.down = false;
+        this.virtualKeysDown.clear();
       });
 
       listen(this.canvas, 'pointerleave', () => {
@@ -132,12 +158,33 @@
     }
 
     /**
+     * Sets or clears a virtual touch key and triggers single-frame edge events.
+     * @param {string} code
+     * @param {boolean} pressed
+     */
+    setVirtualKey(code, pressed) {
+      if (pressed) {
+        if (!this.virtualKeysDown.has(code) && !this.keysDown.has(code)) {
+          this.keysJustPressed.add(code);
+        }
+        this.virtualKeysDown.add(code);
+      } else {
+        if (this.virtualKeysDown.has(code)) {
+          this.virtualKeysDown.delete(code);
+          if (!this.keysDown.has(code)) {
+            this.keysJustReleased.add(code);
+          }
+        }
+      }
+    }
+
+    /**
      * Returns true while the specified key code is held down.
      * @param {string} code KeyboardEvent.code (e.g. 'KeyW', 'Space', 'ArrowUp').
      * @returns {boolean}
      */
     isKeyDown(code) {
-      return this.keysDown.has(code);
+      return this.keysDown.has(code) || this.virtualKeysDown.has(code);
     }
 
     /**

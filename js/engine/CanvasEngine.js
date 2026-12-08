@@ -134,17 +134,22 @@
     }
 
     /**
-     * Scales the context to logical coordinates and renders the active state.
+     * Scales the context uniformly to logical coordinates and renders the active state
+     * with centered letterboxing if viewport rounding differs from exact 16:9.
      * @private
      */
     _renderFrame() {
       const ctx = this.ctx;
-      const scaleX = this.canvas.width / this.logicalWidth;
-      const scaleY = this.canvas.height / this.logicalHeight;
+      const cw = this.canvas.width;
+      const ch = this.canvas.height;
+      const scale = Math.min(cw / this.logicalWidth, ch / this.logicalHeight);
+      const offsetX = (cw - this.logicalWidth * scale) * 0.5;
+      const offsetY = (ch - this.logicalHeight * scale) * 0.5;
 
       ctx.save();
-      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-      ctx.clearRect(0, 0, this.logicalWidth, this.logicalHeight);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
       this.stateManager.render(ctx);
       ctx.restore();
     }

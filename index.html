@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
   <title>G1458 – Horology Solenoid</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -17,6 +20,24 @@
       >
         Your browser does not support the HTML5 Canvas element.
       </canvas>
+      <div id="touch-controls" class="touch-controls" aria-hidden="true">
+        <div class="touch-cluster touch-left">
+          <button type="button" class="touch-btn" data-key="ArrowLeft" aria-label="Move Left">◀</button>
+          <button type="button" class="touch-btn" data-key="ArrowRight" aria-label="Move Right">▶</button>
+        </div>
+        <div class="touch-cluster touch-right">
+          <button type="button" class="touch-btn touch-pulse" data-key="Space" aria-label="Activate Plunger">PULSE ⚡</button>
+        </div>
+      </div>
+      <button
+        type="button"
+        id="touch-toggle-btn"
+        class="touch-toggle-btn"
+        title="Toggle On-Screen Touch Controls"
+        aria-pressed="false"
+      >
+        Touch Pad
+      </button>
     </div>
   </main>
 
