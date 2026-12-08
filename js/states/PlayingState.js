@@ -27,6 +27,7 @@
       this.clockwork = null;
       this.particles = null;
       this.pulseEffects = null;
+      this.tutorial = null;
       this.chamberKick = 0;
       this.bgGears = [];
       this.plungers = [];
@@ -153,6 +154,19 @@
 
       this._generateSequence();
       this._buildPinLocks(cx, cy);
+
+      if (this.levelConfig.tutorialEnabled) {
+        this.tutorial = new Horology.TutorialGuide({
+          width: context.width,
+          height: context.height,
+          onSkip: () => {
+            this.statusToast = 'Tutorial skipped—pulse [1] then [2] to unlock both pin-locks!';
+            this.toastTimer = 2.5;
+          },
+        });
+      } else {
+        this.tutorial = null;
+      }
 
       this.hud = new Horology.GameHud({
         onLevels: () => {
@@ -311,6 +325,9 @@
         if (this.pulseEffects) {
           this.pulseEffects.emitActivation(plunger, lock, true);
         }
+        if (this.tutorial && this.tutorial.active) {
+          this.tutorial.notifyPulseSuccess();
+        }
         if (this.particles) {
           this.particles.emitBurst(plunger.x, plunger.y, plunger.fill, 14);
           if (lock) {
@@ -394,8 +411,13 @@
         this.hud.update(dt, context);
       }
 
-      // Tick live pulse-action countdown
-      this.pulseActionTimer -= dt;
+      // Pause pulse-action countdown while tutorial is active so new players are never rushed
+      const tutorialActive = Boolean(this.tutorial && this.tutorial.active);
+      if (!tutorialActive) {
+        this.pulseActionTimer -= dt;
+      } else {
+        this.pulseActionTimer = this.pulseActionMax;
+      }
       if (this.pulseActionTimer <= 0) {
         this.pulseActionTimer = this.pulseActionMax;
         this.integrity -= 1;
@@ -457,6 +479,10 @@
         }
       }
 
+      // Update tutorial guide (if active) before handling plunger firing
+      const tutorialBlocking =
+        this.tutorial && this.tutorial.active && this.tutorial.isBlockingGameplayInput();
+
       // Update plunger animations and check keyboard / pointer triggers
       const expectedIndex = this.sequence[this.sequenceIndex];
       for (let i = 0; i < this.plungers.length; i += 1) {
@@ -466,7 +492,7 @@
 
         const interaction = plunger.update(dt, context);
 
-        if (input.wasKeyPressed(plunger.key) || interaction.clicked) {
+        if (!tutorialBlocking && (input.wasKeyPressed(plunger.key) || interaction.clicked)) {
           this._triggerPlunger(i, context);
         }
       }
@@ -478,7 +504,17 @@
         lock.update(dt, context);
       }
 
-      if (input.wasKeyPressed('Space')) {
+      let tutorialConsumedInput = false;
+      if (this.tutorial && this.tutorial.active) {
+        tutorialConsumedInput = this.tutorial.update(dt, context, {
+          plungers: this.plungers,
+          pinLocks: this.pinLocks,
+          selectedPlungerIndex: this.selectedPlungerIndex,
+          targetPlunger: this.plungers[expectedIndex] || null,
+        });
+      }
+
+      if (!tutorialBlocking && !tutorialConsumedInput && input.wasKeyPressed('Space')) {
         this._triggerPlunger(this.selectedPlungerIndex, context);
       }
     }
@@ -582,8 +618,17 @@
           mistakesInBuffer: this.sequenceEngine.mistakes,
           mistakesPerLife: this.sequenceEngine.mistakesPerLife,
           streak: this.sequenceEngine.streak,
-          statusToast: this.statusToast,
+          statusToast: this.tutorial && this.tutorial.active ? '' : this.statusToast,
           toastTimer: this.toastTimer,
+        });
+      }
+
+      if (this.tutorial && this.tutorial.active) {
+        this.tutorial.render(ctx, {
+          plungers: this.plungers,
+          pinLocks: this.pinLocks,
+          selectedPlungerIndex: this.selectedPlungerIndex,
+          targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
         });
       }
     }
