@@ -241,18 +241,21 @@
         barY + 18
       );
 
-      const pipStartX = barX + 348;
+      const pipStartX = barX + 346;
+      const pipSpacing = Math.min(25, Math.floor(186 / Math.max(1, state.sequence.length)));
+      const pipRadiusActive = state.sequence.length > 8 ? 7.5 : 9.5;
+      const pipRadiusIdle = state.sequence.length > 8 ? 5.8 : 7.5;
       for (let i = 0; i < state.sequence.length; i += 1) {
         const cfg = state.plungerColors[state.sequence[i]];
-        const pipX = pipStartX + i * 26;
+        const pipX = pipStartX + i * pipSpacing;
         const done = i < state.sequenceIndex;
         const active = i === state.sequenceIndex;
 
         ctx.beginPath();
-        ctx.arc(pipX, barY + 40, active ? 9.5 : 7.5, 0, Math.PI * 2);
+        ctx.arc(pipX, barY + 40, active ? pipRadiusActive : pipRadiusIdle, 0, Math.PI * 2);
         ctx.fillStyle = done ? P.goldLight : cfg.fill;
         ctx.fill();
-        ctx.lineWidth = active ? 2.4 : 1.4;
+        ctx.lineWidth = active ? 2.2 : 1.3;
         ctx.strokeStyle = active ? P.warmInk : cfg.border;
         ctx.stroke();
       }

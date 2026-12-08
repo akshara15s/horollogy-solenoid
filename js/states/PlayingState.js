@@ -26,7 +26,12 @@
       this.mistakeCount = 0;
       this.flawlessBonus = 0;
       this.integrity = 3;
-      this.gravityAngle = Math.PI * 0.5;
+      this.gravityEngine = new Horology.GravityEngine({
+        rotationEnabled: false,
+        pulsesPerRotation: 5,
+      });
+      this.gravityAngle = this.gravityEngine.visualAngle;
+      this.pulseActionSerial = 0;
       this.clockwork = null;
       this.particles = null;
       this.pulseEffects = null;
@@ -73,7 +78,12 @@
       this.mistakeCount = 0;
       this.flawlessBonus = 0;
       this.integrity = 3;
-      this.gravityAngle = Math.PI * 0.5;
+      this.gravityEngine = new Horology.GravityEngine({
+        rotationEnabled: Boolean(this.levelConfig.gravityRotationEnabled),
+        pulsesPerRotation: this.levelConfig.pulsesPerRotation || 5,
+      });
+      this.gravityAngle = this.gravityEngine.visualAngle;
+      this.pulseActionSerial = 0;
       this.coilAngle = -Math.PI * 0.35;
       this.coilWave = 0;
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
@@ -339,9 +349,12 @@
         const newlyUnlocked = lock ? lock.unlock() : false;
 
         this.sequenceIndex = this.sequenceEngine.currentIndex;
+        let gravEvent = null;
         if (newlyUnlocked) {
           this.successfulActivations += 1;
           this.score += result.scoreDelta;
+          this.pulseActionSerial += 1;
+          gravEvent = this.gravityEngine.registerValidPulse(this.pulseActionSerial);
         }
         this.pulseActionTimer = this.pulseActionMax;
         this.chamberKick = 0.7;
@@ -359,11 +372,16 @@
           }
         }
         const unlockedCount = this._getUnlockedPinLockCount();
-        this.statusToast =
-          result.streak >= 2
-            ? `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked! (${result.streak}x streak)`
-            : `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
-        this.toastTimer = 1.8;
+        if (gravEvent && gravEvent.rotated) {
+          this.statusToast = `Gravity rotated 90° clockwise → ${gravEvent.direction.label}!`;
+          this.toastTimer = 2.4;
+        } else {
+          this.statusToast =
+            result.streak >= 2
+              ? `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked! (${result.streak}x streak)`
+              : `Pin-lock ${unlockedCount}/${this.pinLocks.length} unlocked!`;
+          this.toastTimer = 1.8;
+        }
 
         if (result.complete) {
           const flawlessBonus = this.mistakeCount === 0 ? 150 * this.level : 0;
@@ -490,11 +508,10 @@
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
-      // Smoothly shift gravity direction inside the tilting pocketwatch (steady on Level 1)
-      if (cfg.gravitySwing > 0 && cfg.gravitySpeed > 0) {
-        this.gravityAngle = Math.PI * 0.5 + Math.sin(this.time * cfg.gravitySpeed) * cfg.gravitySwing;
-      } else {
-        this.gravityAngle = Math.PI * 0.5;
+      // Update discrete 4-direction gravity engine (steady down in Level 1; rotates 90 deg CW every 5th valid pulse in Levels 2-3)
+      if (this.gravityEngine) {
+        this.gravityEngine.update(dt);
+        this.gravityAngle = this.gravityEngine.visualAngle;
       }
 
       // Advance slipping mainspring coil arc only when active on this level
@@ -652,6 +669,11 @@
           plungerColors: PLUNGER_COLORS,
           lives: this.integrity,
           gravityAngle: this.gravityAngle,
+          gravityDirection: this.gravityEngine ? this.gravityEngine.getDirection() : null,
+          gravityPulsesCounted: this.gravityEngine ? this.gravityEngine.validPulseCounter : 0,
+          gravityPulsesRemaining: this.gravityEngine ? this.gravityEngine.getPulsesRemaining() : 0,
+          gravityPulsesPerRotation: this.gravityEngine ? this.gravityEngine.pulsesPerRotation : 5,
+          gravityRotationEnabled: this.gravityEngine ? this.gravityEngine.rotationEnabled : false,
           pulseTimer: this.pulseActionTimer,
           pulseMaxTime: this.pulseActionMax,
           mistakesInBuffer: this.sequenceEngine.mistakes,
