@@ -110,13 +110,15 @@
       this.obstacles = [];
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
       this.pulseActionTimer = this.pulseActionMax;
-      this.introTimer = this.level >= 2 ? 5.5 : 0;
+      this.introTimer = this.level >= 3 ? 6.5 : this.level === 2 ? 5.5 : 0;
       this.repositionBannerTimer = 0;
       this.repositionDirectionLabel = '';
       this.statusToast =
         this.levelConfig.plungerCount === 2
           ? `${this.levelConfig.name}: Activate the 2 magnetic plungers in order!`
-          : `${this.levelConfig.name}: Match the ${this.levelConfig.pinLockGoal}-pulse sequence & dodge hazards!`;
+          : this.level >= 3
+            ? `${this.levelConfig.name}: Synchronize all 4 plungers across the 8-pulse grand escapement!`
+            : `${this.levelConfig.name}: Match the ${this.levelConfig.pinLockGoal}-pulse sequence & dodge hazards!`;
       this.toastTimer = 4.0;
 
       this.clockwork = new Horology.ClockworkEnvironment({
@@ -1138,24 +1140,42 @@
 
       if (this.introTimer > 0 && this.level >= 2) {
         const alpha = Math.min(1, this.introTimer * 1.2);
+        const bannerW = this.level >= 3 ? 640 : 570;
+        const bannerH = this.level >= 3 ? 48 : 42;
         ctx.save();
         ctx.globalAlpha = alpha;
-        traceRoundedRect(ctx, cx - 285, 80, 570, 42, 15);
+        traceRoundedRect(ctx, cx - bannerW * 0.5, 80, bannerW, bannerH, 15);
         ctx.fillStyle = P.ivory;
         ctx.fill();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = P.softGold;
+        ctx.strokeStyle = this.level >= 3 ? P.lavenderDeep : P.softGold;
         ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = P.warmInk;
-        ctx.font = `700 12.5px ${FONTS.ui}`;
-        const msg =
-          this.level === 2
-            ? 'Level 2: Gravity rotates 90° clockwise every 5 pulses. Watch for ! hazard warnings!'
-            : 'Level 3: Rapid sequences, counter-rotating arms & multi-axis gravity shifts!';
-        ctx.fillText(msg, cx, 101);
+        if (this.level >= 3) {
+          ctx.font = `700 12.5px ${FONTS.ui}`;
+          ctx.fillText(
+            'Level 3: Activate 4 Plungers ([1]–[4]) in 8-step order • Watch ! hazard warnings!',
+            cx,
+            96
+          );
+          ctx.fillStyle = P.warmInkSoft;
+          ctx.font = `600 11.5px ${FONTS.ui}`;
+          ctx.fillText(
+            'Gravity shifts 90° clockwise every 5 valid pulses — use corridors to reposition safely.',
+            cx,
+            114
+          );
+        } else {
+          ctx.font = `700 12.5px ${FONTS.ui}`;
+          ctx.fillText(
+            'Level 2: Gravity rotates 90° clockwise every 5 pulses. Watch for ! hazard warnings!',
+            cx,
+            101
+          );
+        }
         ctx.restore();
       }
     }

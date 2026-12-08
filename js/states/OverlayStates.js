@@ -330,7 +330,8 @@
       const hasNext = level < Horology.LEVELS.length;
 
       this.time = 0;
-      this.title = `Level ${level} Complete!`;
+      this.eyebrow = hasNext ? 'PIN-LOCKS SYNCHRONIZED' : 'FINAL ESCAPEMENT SYNCHRONIZED';
+      this.title = hasNext ? `Level ${level} Complete!` : 'Grand Caliber Mastered!';
       this.payload = {
         level,
         score,
@@ -353,6 +354,11 @@
       this.celebrationParticles.emitBurst(cx - 140, cy - 60, P.mintGreen, 14);
       this.celebrationParticles.emitBurst(cx + 140, cy - 60, P.butterYellow, 14);
       this.celebrationParticles.emitBurst(cx, cy - 110, P.blushPink, 16);
+      if (!hasNext) {
+        this.celebrationParticles.emitBurst(cx - 180, cy + 40, P.lavender, 16);
+        this.celebrationParticles.emitBurst(cx + 180, cy + 40, P.skyBlue, 16);
+        this.celebrationParticles.emitBurst(cx, cy + 95, P.butterYellow, 18);
+      }
 
       const btnY = cy + 128;
       this.buttons = [
@@ -442,6 +448,26 @@
 
       if (this.celebrationParticles) {
         this.celebrationParticles.render(ctx);
+      }
+
+      if (!data.hasNext) {
+        // Grand celebratory halo behind Level 3 final completion card
+        drawSoftGlow(ctx, cx, cy, 340, P.butterYellow, 0.28 + 0.08 * Math.sin(this.time * 3));
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(this.time * 0.22);
+        for (let i = 0; i < 12; i += 1) {
+          const ang = (i * Math.PI * 2) / 12;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 238, Math.sin(ang) * 238);
+          ctx.lineTo(Math.cos(ang) * 288, Math.sin(ang) * 288);
+          ctx.strokeStyle = i % 2 === 0 ? P.softGold : P.lavenderDeep;
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = 0.34;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       const cardW = 540;
