@@ -90,12 +90,12 @@
         width: 310,
         height: 64,
         label: 'Play',
-        sublabel: 'Enter Caliber Chamber',
+        sublabel: 'Select Caliber',
         variant: 'primary',
         fontSize: 24,
         radius: 20,
         onClick: () => {
-          context.stateManager.transitionTo('playing', { level: 1 });
+          context.stateManager.transitionTo('level-select');
         },
       });
 
@@ -168,7 +168,7 @@
       }
 
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
-        context.stateManager.transitionTo('playing', { level: 1 });
+        context.stateManager.transitionTo('level-select');
       } else if (context.input.wasAnyKeyPressed(['KeyH', 'KeyI'])) {
         context.stateManager.transitionTo('instructions', { returnTo: 'menu' });
       }

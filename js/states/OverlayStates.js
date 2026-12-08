@@ -149,11 +149,11 @@
           y: cy + 96,
           width: 220,
           height: 44,
-          label: '← Back to Title',
+          label: '← Level Select',
           variant: 'cream',
           fontSize: 16,
           radius: 14,
-          onClick: () => context.stateManager.transitionTo('menu'),
+          onClick: () => context.stateManager.transitionTo('level-select'),
         }),
       ];
     }
@@ -191,27 +191,29 @@
       const cy = context.height * 0.5;
       const level = payload.level || 1;
       const score = payload.score || 0;
-      this.subtitle = `Reached Caliber ${level}  •  Score ${score}`;
+      const cfg = Horology.getLevelConfig(level);
+      this.payload = { level, score };
+      this.subtitle = `Level ${level}: ${cfg.name}  •  Score ${score}`;
       this.buttons = [
         new Horology.UIButton({
           x: cx - 175,
           y: cy + 52,
           width: 165,
           height: 52,
-          label: 'Retry',
+          label: 'Retry Level',
           variant: 'blush',
           fontSize: 18,
-          onClick: () => context.stateManager.transitionTo('playing', { level: 1 }),
+          onClick: () => context.stateManager.transitionTo('playing', { level }),
         }),
         new Horology.UIButton({
           x: cx + 10,
           y: cy + 52,
           width: 165,
           height: 52,
-          label: 'Title Menu',
+          label: 'Level Select',
           variant: 'cream',
           fontSize: 18,
-          onClick: () => context.stateManager.transitionTo('menu'),
+          onClick: () => context.stateManager.transitionTo('level-select'),
         }),
       ];
     }
@@ -223,7 +225,7 @@
     update(dt, context) {
       super.update(dt, context);
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
-        context.stateManager.transitionTo('playing', { level: 1 });
+        context.stateManager.transitionTo('playing', { level: this.payload.level || 1 });
       }
     }
   }
@@ -249,32 +251,39 @@
       const cy = context.height * 0.5;
       const level = payload.level || 1;
       const score = payload.score || 0;
-      this.payload = { level, score };
-      this.subtitle = `Caliber ${level} attuned  •  Total Score ${score}`;
+      const cfg = Horology.getLevelConfig(level);
+      const hasNext = level < Horology.LEVELS.length;
+      this.payload = { level, score, hasNext };
+      this.subtitle = hasNext
+        ? `${cfg.name} attuned  •  Level ${level + 1} Unlocked!`
+        : `${cfg.name} attuned  •  All Calibers Mastered!`;
       this.buttons = [
         new Horology.UIButton({
           x: cx - 175,
           y: cy + 52,
           width: 165,
           height: 52,
-          label: 'Next Caliber',
+          label: hasNext ? 'Next Caliber' : 'Level Select',
           variant: 'mint',
           fontSize: 18,
           onClick: () =>
-            context.stateManager.transitionTo('playing', {
-              level: level + 1,
-              score,
-            }),
+            hasNext
+              ? context.stateManager.transitionTo('playing', {
+                  level: level + 1,
+                  score,
+                })
+              : context.stateManager.transitionTo('level-select'),
         }),
         new Horology.UIButton({
           x: cx + 10,
           y: cy + 52,
           width: 165,
           height: 52,
-          label: 'Title Menu',
+          label: hasNext ? 'Level Select' : 'Title Menu',
           variant: 'cream',
           fontSize: 18,
-          onClick: () => context.stateManager.transitionTo('menu'),
+          onClick: () =>
+            context.stateManager.transitionTo(hasNext ? 'level-select' : 'menu'),
         }),
       ];
     }
@@ -286,10 +295,14 @@
     update(dt, context) {
       super.update(dt, context);
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
-        context.stateManager.transitionTo('playing', {
-          level: (this.payload.level || 1) + 1,
-          score: this.payload.score || 0,
-        });
+        if (this.payload.hasNext) {
+          context.stateManager.transitionTo('playing', {
+            level: (this.payload.level || 1) + 1,
+            score: this.payload.score || 0,
+          });
+        } else {
+          context.stateManager.transitionTo('level-select');
+        }
       }
     }
   }

@@ -52,13 +52,14 @@
       const cy = context.height * 0.5 + 18;
 
       this.level = payload.level || 1;
+      this.levelConfig = Horology.getLevelConfig(this.level);
       this.time = 0;
       this.score = payload.score || 0;
       this.integrity = 3;
       this.gravityAngle = Math.PI * 0.5;
       this.coilAngle = -Math.PI * 0.35;
       this.coilWave = 0;
-      this.statusToast = 'Match the pulse sequence using 1, 2, 3 or clicking plungers';
+      this.statusToast = `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
       this.toastTimer = 4.0;
 
       this.chamberGears = [
@@ -135,12 +136,12 @@
         y: 22,
         width: 124,
         height: 44,
-        label: '← Back',
+        label: '← Levels',
         variant: 'lavender',
         fontSize: 16,
         radius: 14,
         onClick: () => {
-          context.stateManager.transitionTo('menu');
+          context.stateManager.transitionTo('level-select');
         },
       });
 
@@ -167,7 +168,7 @@
      * @private
      */
     _generateSequence() {
-      const length = Math.min(6, 3 + this.level);
+      const length = this.levelConfig ? this.levelConfig.pinLockGoal : Math.min(6, 3 + this.level);
       this.sequence = [];
       for (let i = 0; i < length; i += 1) {
         this.sequence.push((i + this.level - 1) % PLUNGER_COLORS.length);
@@ -219,6 +220,7 @@
         this.toastTimer = 1.6;
 
         if (this.sequenceIndex >= this.sequence.length) {
+          Horology.Progression.markCompleted(this.level, this.score);
           context.stateManager.change('level-complete', {
             level: this.level,
             score: this.score,
@@ -267,11 +269,13 @@
         this.chamberGears[i].update(dt, context);
       }
 
+      const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+
       // Smoothly shift gravity direction inside the tilting pocketwatch
-      this.gravityAngle = Math.PI * 0.5 + Math.sin(this.time * 0.65) * 0.95;
+      this.gravityAngle = Math.PI * 0.5 + Math.sin(this.time * cfg.gravitySpeed) * cfg.gravitySwing;
 
       // Advance slipping mainspring coil arc around the perimeter
-      this.coilAngle = (this.coilAngle + dt * (0.65 + this.level * 0.08)) % (Math.PI * 2);
+      this.coilAngle = (this.coilAngle + dt * cfg.coilSpeed) % (Math.PI * 2);
       this.coilWave += dt * 4.2;
 
       // Update plunger animations and check keyboard / pointer triggers

@@ -21,6 +21,7 @@
     const sm = engine.stateManager;
     sm.setTransitionController(new Horology.TransitionManager({ duration: 0.42 }));
     sm.register('menu', new Horology.MenuState());
+    sm.register('level-select', new Horology.LevelSelectState());
     sm.register('instructions', new Horology.InstructionsState());
     sm.register('playing', new Horology.PlayingState());
     sm.register('paused', new Horology.PausedState());

@@ -163,7 +163,7 @@
           y: 36,
           width: 160,
           height: 48,
-          label: isFromGame ? 'Resume Game' : 'Play Now →',
+          label: isFromGame ? 'Resume Game' : 'Select Caliber →',
           variant: 'primary',
           fontSize: 17,
           radius: 16,
@@ -171,7 +171,7 @@
             if (isFromGame) {
               context.stateManager.transitionTo('playing', { resume: true });
             } else {
-              context.stateManager.transitionTo('playing', { level: 1 });
+              context.stateManager.transitionTo('level-select');
             }
           },
         }),
@@ -200,7 +200,7 @@
         if (this.returnTo === 'paused' || this.returnTo === 'playing') {
           context.stateManager.transitionTo('playing', { resume: true });
         } else {
-          context.stateManager.transitionTo('playing', { level: 1 });
+          context.stateManager.transitionTo('level-select');
         }
       }
     }
