@@ -20,6 +20,7 @@
 
     const sm = engine.stateManager;
     sm.register('menu', new Horology.MenuState());
+    sm.register('instructions', new Horology.InstructionsState());
     sm.register('playing', new Horology.PlayingState());
     sm.register('paused', new Horology.PausedState());
     sm.register('game-over', new Horology.GameOverState());
