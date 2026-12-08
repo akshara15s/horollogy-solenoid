@@ -344,8 +344,8 @@
         `${Math.round(ratio * 100)}% Attuned`
       );
 
-      // Card 2: Pulse-Action Countdown
-      this._renderWingCard(ctx, x, 366, w, 178, 'PULSE COUNTDOWN', P.butterYellow, P.butterDeep);
+      // Card 2: Pulse-Action Countdown & Optional Rhythm Timing Meter
+      this._renderWingCard(ctx, x, 366, w, 214, 'PULSE & RHYTHM TIMING', P.butterYellow, P.butterDeep);
 
       const maxT = Math.max(0.1, state.pulseMaxTime);
       const timeRatio = Math.max(0, Math.min(1, state.pulseTimer / maxT));
@@ -354,20 +354,72 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = urgent ? '#b4536b' : P.warmInk;
-      ctx.font = `700 34px ${FONTS.mono}`;
-      ctx.fillText(`${state.pulseTimer.toFixed(1)}s`, x + w * 0.5, 450);
+      ctx.font = `700 30px ${FONTS.mono}`;
+      ctx.fillText(`${state.pulseTimer.toFixed(1)}s`, x + w * 0.5, 434);
 
       const barColor = urgent ? P.blushDeep : timeRatio < 0.55 ? P.butterDeep : P.mintDeep;
       this._renderProgressBar(
         ctx,
         x + 20,
-        494,
+        464,
         w - 40,
-        16,
+        14,
         timeRatio,
         barColor,
-        urgent ? 'Pulse now!' : 'Time before tension slip'
+        urgent ? 'Pulse now!' : 'Play at any comfortable pace'
       );
+
+      // Optional Rhythm Timing Sweet-Spot Meter
+      const rhythm = state.rhythmState || { phase: 0, zone: 'steady' };
+      const rX = x + 20;
+      const rY = 508;
+      const rW = w - 40;
+      const rH = 16;
+
+      traceRoundedRect(ctx, rX, rY, rW, rH, 8);
+      ctx.fillStyle = P.creamWarm;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      // Good zone (center 56%) & Perfect zone (center 28%)
+      const goodW = rW * 0.56;
+      const perfW = rW * 0.28;
+      traceRoundedRect(ctx, rX + (rW - goodW) * 0.5, rY + 2, goodW, rH - 4, 6);
+      ctx.fillStyle = 'rgba(191, 232, 213, 0.78)';
+      ctx.fill();
+      traceRoundedRect(ctx, rX + (rW - perfW) * 0.5, rY + 2, perfW, rH - 4, 6);
+      ctx.fillStyle = P.butterYellow;
+      ctx.fill();
+
+      // Sliding beat cursor (maps phase [0, 1) -> triangle wave 0..1..0 across bar)
+      const norm = rhythm.phase < 0.5 ? 0.5 + rhythm.phase : rhythm.phase - 0.5;
+      const cursorX = rX + 8 + norm * (rW - 16);
+      ctx.beginPath();
+      ctx.arc(cursorX, rY + rH * 0.5, 7, 0, Math.PI * 2);
+      ctx.fillStyle = rhythm.zone === 'perfect' ? P.butterDeep : rhythm.zone === 'good' ? P.mintDeep : P.lavenderDeep;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = P.warmInk;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 11.5px ${FONTS.mono}`;
+      if (state.rhythmFeedback) {
+        ctx.fillStyle = '#996d15';
+        ctx.fillText(state.rhythmFeedback, x + w * 0.5, 548);
+      } else {
+        ctx.fillStyle = rhythm.zone === 'perfect' ? '#996d15' : rhythm.zone === 'good' ? '#467a63' : P.warmInkSoft;
+        const zoneText =
+          rhythm.zone === 'perfect'
+            ? '★ PERFECT ZONE (BONUS!)'
+            : rhythm.zone === 'good'
+              ? 'GOOD ZONE (+BONUS)'
+              : 'OPTIONAL RHYTHM BONUS';
+        ctx.fillText(zoneText, x + w * 0.5, 548);
+      }
     }
 
     /**

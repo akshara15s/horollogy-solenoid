@@ -17,6 +17,50 @@
       this.energyPulses = [];
       this.floatingLabels = [];
       this.gravityShifts = [];
+      this.lastTimingFeedback = '';
+      this.lastTimingTimer = 0;
+    }
+
+    /**
+     * Evaluates optional rhythm-based pulse timing at the current moment.
+     * Perfect / Good hits grant bonus points; off-beat hits still succeed normally
+     * with zero penalty so players can play comfortably at any pace.
+     * @param {number} level
+     * @returns {{ grade: 'perfect'|'good'|'steady', bonus: number, phase: number }}
+     */
+    evaluateRhythm(level = 1) {
+      const tempoHz = 0.85 + (level - 1) * 0.12;
+      const phase = (this.time * tempoHz) % 1;
+      const dist = Math.min(phase, 1 - phase);
+
+      if (dist <= 0.14) {
+        const bonus = 50 * level;
+        this.lastTimingFeedback = `PERFECT! +${bonus}`;
+        this.lastTimingTimer = 1.1;
+        return { grade: 'perfect', bonus, phase };
+      }
+      if (dist <= 0.28) {
+        const bonus = 20 * level;
+        this.lastTimingFeedback = `GOOD! +${bonus}`;
+        this.lastTimingTimer = 1.0;
+        return { grade: 'good', bonus, phase };
+      }
+      this.lastTimingFeedback = '';
+      this.lastTimingTimer = 0;
+      return { grade: 'steady', bonus: 0, phase };
+    }
+
+    /**
+     * Returns current rhythm beat phase [0, 1) and whether the sweet-spot zone is active.
+     * @param {number} level
+     * @returns {{ phase: number, dist: number, zone: 'perfect'|'good'|'steady' }}
+     */
+    getRhythmState(level = 1) {
+      const tempoHz = 0.85 + (level - 1) * 0.12;
+      const phase = (this.time * tempoHz) % 1;
+      const dist = Math.min(phase, 1 - phase);
+      const zone = dist <= 0.14 ? 'perfect' : dist <= 0.28 ? 'good' : 'steady';
+      return { phase, dist, zone };
     }
 
     /**
@@ -85,7 +129,7 @@
      * @param {Horology.PinLock|null} lock
      * @param {boolean} isSuccess
      */
-    emitActivation(plunger, lock, isSuccess) {
+    emitActivation(plunger, lock, isSuccess, timingResult = null) {
       const P = Horology.PALETTE;
       if (isSuccess) {
         this.spawnRing(plunger.x, plunger.y, 78, plunger.border, 0.52);
@@ -100,7 +144,14 @@
             plunger.border
           );
           this.spawnRing(lock.x, lock.y, 46, P.mintDeep, 0.58);
-          this.spawnCallout(lock.x, lock.y - 26, 'LOCKED!', P.warmInk);
+          if (timingResult && timingResult.grade === 'perfect') {
+            this.spawnRing(lock.x, lock.y, 64, P.butterDeep, 0.65);
+            this.spawnCallout(lock.x, lock.y - 28, `PERFECT! +${timingResult.bonus}`, '#a67b1e');
+          } else if (timingResult && timingResult.grade === 'good') {
+            this.spawnCallout(lock.x, lock.y - 28, `GOOD! +${timingResult.bonus}`, '#467a63');
+          } else {
+            this.spawnCallout(lock.x, lock.y - 26, 'LOCKED!', P.warmInk);
+          }
         }
       } else {
         this.spawnRing(plunger.x, plunger.y, 64, P.blushDeep, 0.45);
@@ -136,6 +187,9 @@
      */
     update(dt) {
       this.time += dt;
+      if (this.lastTimingTimer > 0) {
+        this.lastTimingTimer = Math.max(0, this.lastTimingTimer - dt);
+      }
 
       for (let i = this.gravityShifts.length - 1; i >= 0; i -= 1) {
         this.gravityShifts[i].life -= dt;
@@ -185,18 +239,31 @@
 
       ctx.save();
 
-      // 1. Visual rhythm cadence ring around central solenoid core
-      const tempoHz = 1.15 + (level - 1) * 0.25;
-      const beatPhase = (this.time * tempoHz) % 1;
-      const beatRadius = 60 + (1 - beatPhase) * 18;
-      const beatAlpha = (1 - beatPhase) * 0.45;
+      // 1. Visual rhythm cadence ring & sweet-spot target around central solenoid core
+      const rhythm = this.getRhythmState(level);
+      const beatRadius = 66 + (1 - rhythm.phase) * 20;
+      const inSweetSpot = rhythm.zone !== 'steady';
 
+      // Target sweet-spot ring at r = 66
+      ctx.beginPath();
+      ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        rhythm.zone === 'perfect'
+          ? 'rgba(229, 203, 114, 0.85)'
+          : rhythm.zone === 'good'
+            ? 'rgba(140, 199, 174, 0.72)'
+            : 'rgba(217, 184, 114, 0.25)';
+      ctx.lineWidth = inSweetSpot ? 3.2 : 1.6;
+      ctx.stroke();
+
+      // Contracting rhythm beat ring converging onto r = 66
+      const beatAlpha = (1 - rhythm.phase * 0.65) * 0.58;
       ctx.beginPath();
       ctx.arc(cx, cy, beatRadius, 0, Math.PI * 2);
       ctx.strokeStyle = targetPlunger
         ? this._rgba(targetPlunger.border, beatAlpha)
         : `rgba(217, 184, 114, ${beatAlpha})`;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.6;
       ctx.stroke();
 
       // Live pulse-window countdown arc hugging central core

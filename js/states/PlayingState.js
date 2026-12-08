@@ -25,6 +25,11 @@
       this.successfulActivations = 0;
       this.mistakeCount = 0;
       this.flawlessBonus = 0;
+      this.timingBonusTotal = 0;
+      this.perfectHits = 0;
+      this.goodHits = 0;
+      this.lastRhythmGrade = '';
+      this.lastRhythmTimer = 0;
       this.integrity = 3;
       this.gravityEngine = new Horology.GravityEngine({
         rotationEnabled: false,
@@ -88,6 +93,11 @@
       this.successfulActivations = 0;
       this.mistakeCount = 0;
       this.flawlessBonus = 0;
+      this.timingBonusTotal = 0;
+      this.perfectHits = 0;
+      this.goodHits = 0;
+      this.lastRhythmGrade = '';
+      this.lastRhythmTimer = 0;
       this.integrity = 3;
       this.gravityEngine = new Horology.GravityEngine({
         rotationEnabled: Boolean(this.levelConfig.gravityRotationEnabled),
@@ -547,9 +557,18 @@
 
         this.sequenceIndex = this.sequenceEngine.currentIndex;
         let gravEvent = null;
+        let timingResult = null;
         if (newlyUnlocked) {
           this.successfulActivations += 1;
-          this.score += result.scoreDelta;
+          timingResult = this.pulseEffects ? this.pulseEffects.evaluateRhythm(this.level) : null;
+          if (timingResult && timingResult.bonus > 0) {
+            this.timingBonusTotal += timingResult.bonus;
+            if (timingResult.grade === 'perfect') this.perfectHits += 1;
+            else if (timingResult.grade === 'good') this.goodHits += 1;
+            this.lastRhythmGrade = timingResult.grade === 'perfect' ? `PERFECT! +${timingResult.bonus}` : `GOOD! +${timingResult.bonus}`;
+            this.lastRhythmTimer = 1.4;
+          }
+          this.score += result.scoreDelta + (timingResult ? timingResult.bonus : 0);
           this.pulseActionSerial += 1;
           gravEvent = this.gravityEngine.registerValidPulse(this.pulseActionSerial);
         }
@@ -557,7 +576,7 @@
         this.chamberKick = 0.7;
 
         if (this.pulseEffects) {
-          this.pulseEffects.emitActivation(plunger, lock, true);
+          this.pulseEffects.emitActivation(plunger, lock, true, timingResult);
         }
         if (this.tutorial && this.tutorial.active) {
           this.tutorial.notifyPulseSuccess();
@@ -616,6 +635,9 @@
             activatedLocks: unlockedCount,
             totalLocks: this.pinLocks.length,
             successfulActivations: this.successfulActivations,
+            timingBonusTotal: this.timingBonusTotal,
+            perfectHits: this.perfectHits,
+            goodHits: this.goodHits,
             mistakes: this.mistakeCount,
             stars,
           });
@@ -669,6 +691,9 @@
       }
       if (this.repositionBannerTimer > 0) {
         this.repositionBannerTimer = Math.max(0, this.repositionBannerTimer - dt);
+      }
+      if (this.lastRhythmTimer > 0) {
+        this.lastRhythmTimer = Math.max(0, this.lastRhythmTimer - dt);
       }
 
       if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
@@ -1008,6 +1033,9 @@
           totalMistakes: this.mistakeCount,
           successfulActivations: this.successfulActivations,
           shieldTimer: this.player ? this.player.invulnerableTimer : 0,
+          rhythmState: this.pulseEffects ? this.pulseEffects.getRhythmState(this.level) : null,
+          rhythmFeedback: this.lastRhythmTimer > 0 ? this.lastRhythmGrade : '',
+          timingBonusTotal: this.timingBonusTotal,
           flawlessEligible: this.mistakeCount === 0,
           streak: this.sequenceEngine.streak,
           statusToast: this.tutorial && this.tutorial.active ? '' : this.statusToast,
