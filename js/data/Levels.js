@@ -98,6 +98,7 @@
         unlockedLevel: 1,
         completedLevels: [],
         bestScores: {},
+        bestStars: {},
       };
       try {
         const raw = global.localStorage ? global.localStorage.getItem(STORAGE_KEY) : null;
@@ -114,10 +115,13 @@
           : [];
         const bestScores =
           parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {};
+        const bestStars =
+          parsed.bestStars && typeof parsed.bestStars === 'object' ? parsed.bestStars : {};
         return {
           unlockedLevel: unlocked,
           completedLevels: completed,
           bestScores,
+          bestStars,
         };
       } catch (err) {
         return defaults;
@@ -163,6 +167,14 @@
     }
 
     /**
+     * @param {number} levelId
+     * @returns {number}
+     */
+    getBestStars(levelId) {
+      return Number(this.data.bestStars && this.data.bestStars[levelId]) || 0;
+    }
+
+    /**
      * @returns {number}
      */
     getCompletedCount() {
@@ -170,17 +182,22 @@
     }
 
     /**
-     * Marks a level as completed, records high score, and unlocks the next level.
+     * Marks a level as completed, records high score & stars, and unlocks the next level.
      * @param {number} levelId
      * @param {number} score
+     * @param {number} [stars=1]
      */
-    markCompleted(levelId, score) {
+    markCompleted(levelId, score, stars = 1) {
       if (!this.data.completedLevels.includes(levelId)) {
         this.data.completedLevels.push(levelId);
       }
       const prevBest = this.getBestScore(levelId);
       if (score > prevBest) {
         this.data.bestScores[levelId] = score;
+      }
+      const prevStars = this.getBestStars(levelId);
+      if (stars > prevStars) {
+        this.data.bestStars[levelId] = Math.min(3, Math.max(1, stars));
       }
       if (levelId >= this.data.unlockedLevel && levelId < LEVELS.length) {
         this.data.unlockedLevel = levelId + 1;

@@ -449,11 +449,18 @@
 
       const mistakes = state.mistakesInBuffer || 0;
       const maxMistakes = state.mistakesPerLife || 3;
+      const totalMistakes = state.totalMistakes || 0;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = mistakes > 0 ? '#9c5a6c' : P.warmInkSoft;
-      ctx.font = `700 12px ${FONTS.mono}`;
-      ctx.fillText(`MISTAKE BUFFER: ${mistakes} / ${maxMistakes}`, cx, 502);
+      ctx.fillStyle = totalMistakes === 0 ? '#50826d' : '#9c5a6c';
+      ctx.font = `700 11.5px ${FONTS.mono}`;
+      ctx.fillText(
+        state.flawlessEligible
+          ? `FLAWLESS BONUS READY  •  BUFFER ${mistakes}/${maxMistakes}`
+          : `MISTAKES: ${totalMistakes}  •  BUFFER ${mistakes}/${maxMistakes}`,
+        cx,
+        502
+      );
 
       ctx.fillStyle = P.warmInkMuted;
       ctx.font = `600 11px ${FONTS.mono}`;

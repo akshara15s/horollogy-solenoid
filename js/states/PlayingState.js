@@ -22,6 +22,9 @@
       this.level = 1;
       this.time = 0;
       this.score = 0;
+      this.successfulActivations = 0;
+      this.mistakeCount = 0;
+      this.flawlessBonus = 0;
       this.integrity = 3;
       this.gravityAngle = Math.PI * 0.5;
       this.clockwork = null;
@@ -66,6 +69,9 @@
       this.levelConfig = Horology.getLevelConfig(this.level);
       this.time = 0;
       this.score = payload.score || 0;
+      this.successfulActivations = 0;
+      this.mistakeCount = 0;
+      this.flawlessBonus = 0;
       this.integrity = 3;
       this.gravityAngle = Math.PI * 0.5;
       this.coilAngle = -Math.PI * 0.35;
@@ -264,6 +270,22 @@
     }
 
     /**
+     * Computes 1-3 star rating based on mistake count and remaining lives.
+     * Completing a level always earns at least 1 star (bonuses are optional).
+     * @returns {number}
+     * @private
+     */
+    _computeStars() {
+      if (this.mistakeCount === 0 && this.integrity === 3) {
+        return 3;
+      }
+      if (this.mistakeCount <= 2 && this.integrity >= 2) {
+        return 2;
+      }
+      return 1;
+    }
+
+    /**
      * Fires a magnetic plunger and evaluates it against the active pulse sequence
      * and slipping mainspring coil hazard.
      * @param {number} index
@@ -290,6 +312,7 @@
 
         if (angleDiff < 0.34) {
           this.integrity -= 1;
+          this.mistakeCount += 1;
           this.pulseActionTimer = this.pulseActionMax;
           this.chamberKick = 1;
           if (this.pulseEffects) {
@@ -317,6 +340,7 @@
 
         this.sequenceIndex = this.sequenceEngine.currentIndex;
         if (newlyUnlocked) {
+          this.successfulActivations += 1;
           this.score += result.scoreDelta;
         }
         this.pulseActionTimer = this.pulseActionMax;
@@ -342,18 +366,32 @@
         this.toastTimer = 1.8;
 
         if (result.complete) {
+          const flawlessBonus = this.mistakeCount === 0 ? 150 * this.level : 0;
+          this.flawlessBonus = flawlessBonus;
+          const baseScore = this.score;
+          this.score += flawlessBonus;
+          const stars = this._computeStars();
+
           if (Horology.Sound) {
             Horology.Sound.playComplete();
           }
-          Horology.Progression.markCompleted(this.level, this.score);
+          Horology.Progression.markCompleted(this.level, this.score, stars);
           context.stateManager.change('level-complete', {
             level: this.level,
             score: this.score,
+            baseScore,
+            flawlessBonus,
+            activatedLocks: unlockedCount,
+            totalLocks: this.pinLocks.length,
+            successfulActivations: this.successfulActivations,
+            mistakes: this.mistakeCount,
+            stars,
           });
         } else if (Horology.Sound) {
           Horology.Sound.playPinLock(index);
         }
       } else {
+        this.mistakeCount += 1;
         this.score = Math.max(0, this.score + result.scoreDelta);
         this.pulseActionTimer = Math.max(1.2, this.pulseActionTimer - result.timerPenalty);
         this.chamberKick = 0.8;
@@ -421,6 +459,7 @@
       if (this.pulseActionTimer <= 0) {
         this.pulseActionTimer = this.pulseActionMax;
         this.integrity -= 1;
+        this.mistakeCount += 1;
         if (Horology.Sound) {
           Horology.Sound.playHazard();
         }
@@ -617,6 +656,9 @@
           pulseMaxTime: this.pulseActionMax,
           mistakesInBuffer: this.sequenceEngine.mistakes,
           mistakesPerLife: this.sequenceEngine.mistakesPerLife,
+          totalMistakes: this.mistakeCount,
+          successfulActivations: this.successfulActivations,
+          flawlessEligible: this.mistakeCount === 0,
           streak: this.sequenceEngine.streak,
           statusToast: this.tutorial && this.tutorial.active ? '' : this.statusToast,
           toastTimer: this.toastTimer,

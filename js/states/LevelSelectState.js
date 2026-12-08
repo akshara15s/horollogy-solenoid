@@ -383,7 +383,9 @@
       ctx.font = `700 13px ${FONTS.ui}`;
       ctx.fillStyle = P.warmInk;
       if (completed) {
-        ctx.fillText(`Completed ★   •   Best Score: ${bestScore}`, cx, statusY + 17);
+        const stars = progression.getBestStars ? progression.getBestStars(level.id) : 3;
+        const starGlyphs = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
+        ctx.fillText(`${starGlyphs}   •   Best Score: ${bestScore}`, cx, statusY + 17);
         ctx.font = `600 11.5px ${FONTS.mono}`;
         ctx.fillStyle = P.warmInkSoft;
         ctx.fillText(`${level.pinLockGoal} PIN-LOCKS  •  ${level.pulseCountdown.toFixed(1)}S WINDOW`, cx, statusY + 35);
