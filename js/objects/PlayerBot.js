@@ -50,13 +50,13 @@
     }
 
     /**
-     * Updates horizontal/tangential acceleration, smooth deceleration, and
-     * keeps the character within the circular pocketwatch boundary.
+     * Updates tangential acceleration, smooth deceleration, and optional standalone integration.
      * @param {number} dt
      * @param {Object} context
      * @param {Object} [gravityDir] Active direction descriptor from GravityEngine.
+     * @param {boolean} [externalPhysics=false] When true, GravityPhysics handles position integration.
      */
-    update(dt, context, gravityDir) {
+    update(dt, context, gravityDir, externalPhysics = false) {
       this.time += dt;
       this.blinkTimer -= dt;
       if (this.blinkTimer <= -0.14) {
@@ -106,12 +106,23 @@
         this.vy = Horology.Draw.clamp(this.vy, -this.maxSpeed, this.maxSpeed);
       }
 
-      // Integrate position (Task 3 GravityPhysics will layer full gravity & platform collisions)
-      this.x += this.vx * dt;
-      this.y += this.vy * dt;
+      // Gentle hop opposite to gravity when grounded (W/Up in down, S/Down in up, D/Right in left, A/Left in right)
+      if (input && this.grounded) {
+        const jumpPressed =
+          (gName === 'down' && (input.wasKeyPressed('KeyW') || input.wasKeyPressed('ArrowUp'))) ||
+          (gName === 'up' && (input.wasKeyPressed('KeyS') || input.wasKeyPressed('ArrowDown')));
+        if (jumpPressed) {
+          const jumpDir = gravityDir ? -gravityDir.gy : -1;
+          this.vy = jumpDir * 280;
+          this.grounded = false;
+        }
+      }
 
-      // Enforce circular pocketwatch chamber boundary
-      this._clampToChamberBoundary();
+      if (!externalPhysics) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this._clampToChamberBoundary();
+      }
 
       // Spin winding key & little brass wheels proportional to speed
       const speed = Math.hypot(this.vx, this.vy);

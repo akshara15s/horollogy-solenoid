@@ -37,6 +37,11 @@
       this.pulseEffects = null;
       this.tutorial = null;
       this.player = null;
+      this.chamberPlatforms = null;
+      this.gravityPhysics = new Horology.GravityPhysics({
+        gravityStrength: 540,
+        substeps: 3,
+      });
       this.chamberKick = 0;
       this.bgGears = [];
       this.plungers = [];
@@ -109,12 +114,13 @@
 
       this.pulseEffects = new Horology.PulseEffects();
       this.chamberKick = 0;
+      this.chamberPlatforms = new Horology.ChamberPlatforms(cx, cy, 228);
       this.player = new Horology.PlayerBot({
         x: cx,
-        y: cy + 126,
+        y: cy + 122,
         cx,
         cy,
-        chamberRadius: 226,
+        chamberRadius: 228,
         radius: 16,
       });
 
@@ -529,9 +535,37 @@
         this.coilWave += dt * 4.2;
       }
 
-      // Update PlayerBot smooth movement (A/D and arrow keys)
+      // Update PlayerBot movement & run 4-direction GravityPhysics for player + movable counterweights
+      const gDir = this.gravityEngine.getDirection();
+      const gVec = this.gravityEngine.getVector();
+      if (this.chamberPlatforms) {
+        this.chamberPlatforms.clearSupportFlags();
+      }
       if (this.player) {
-        this.player.update(dt, context, this.gravityEngine.getDirection());
+        this.player.update(dt, context, gDir, true);
+        if (this.chamberPlatforms && this.gravityPhysics) {
+          this.gravityPhysics.stepBody(this.player, dt, gVec, this.chamberPlatforms, {
+            restitution: 0.05,
+            highlightPlatform: true,
+          });
+        }
+      }
+      if (this.chamberPlatforms && this.gravityPhysics) {
+        const weights = this.chamberPlatforms.counterweights;
+        for (let i = 0; i < weights.length; i += 1) {
+          const w = weights[i];
+          this.gravityPhysics.stepBody(w, dt, gVec, this.chamberPlatforms, {
+            restitution: w.restitution,
+            highlightPlatform: false,
+          });
+          w.spin += (w.vx + w.vy) * dt * 0.08;
+          if (this.player) {
+            this.gravityPhysics.resolveDynamicPair(this.player, w);
+          }
+        }
+        if (weights.length >= 2) {
+          this.gravityPhysics.resolveDynamicPair(weights[0], weights[1]);
+        }
       }
 
       // Optional keyboard plunger cycling (Q/E) alongside mouse-based selection
@@ -665,6 +699,11 @@
           pulseMax: this.pulseActionMax,
           level: this.level,
         });
+      }
+
+      // Solid platforms and movable balance counterweights
+      if (this.chamberPlatforms) {
+        this.chamberPlatforms.render(ctx);
       }
 
       // Central gravity compass & solenoid core
