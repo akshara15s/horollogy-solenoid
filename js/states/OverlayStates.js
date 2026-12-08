@@ -54,8 +54,8 @@
       ctx.fillStyle = 'rgba(252, 247, 238, 0.72)';
       ctx.fillRect(0, 0, context.width, context.height);
 
-      const cardW = 480;
-      const cardH = 310;
+      const cardW = this.cardWidth || 480;
+      const cardH = this.cardHeight || 310;
       const cardX = cx - cardW * 0.5;
       const cardY = cy - cardH * 0.5;
 
@@ -110,6 +110,7 @@
         title: 'Game Paused',
         accentColor: Horology.PALETTE.lavender,
       });
+      this.cardHeight = 356;
     }
 
     /**
@@ -119,12 +120,76 @@
       const cx = context.width * 0.5;
       const cy = context.height * 0.5;
       this.subtitle = 'Press P, Esc, or Resume to wind the caliber back up.';
+      const sound = Horology.Sound;
+      const muted = sound ? sound.isMuted() : false;
+      const musicOn = sound && sound.isMusicEnabled ? sound.isMusicEnabled() : true;
+      const volPct = sound ? Math.round(sound.getVolume() * 100) : 70;
+
+      const soundBtn = new Horology.UIButton({
+        x: cx - 185,
+        y: cy + 2,
+        width: 118,
+        height: 36,
+        label: muted ? 'SFX: Off' : 'SFX: On',
+        variant: muted ? 'cream' : 'mint',
+        fontSize: 13,
+        radius: 11,
+        onClick: () => {
+          if (sound) {
+            const m = sound.toggleMute();
+            soundBtn.label = m ? 'SFX: Off' : 'SFX: On';
+            soundBtn.variant = m ? 'cream' : 'mint';
+          }
+        },
+      });
+
+      const musicBtn = new Horology.UIButton({
+        x: cx - 59,
+        y: cy + 2,
+        width: 122,
+        height: 36,
+        label: musicOn ? 'Music: On' : 'Music: Off',
+        variant: musicOn ? 'lavender' : 'cream',
+        fontSize: 13,
+        radius: 11,
+        onClick: () => {
+          if (sound && sound.toggleMusic) {
+            const on = sound.toggleMusic();
+            musicBtn.label = on ? 'Music: On' : 'Music: Off';
+            musicBtn.variant = on ? 'lavender' : 'cream';
+          }
+        },
+      });
+
+      const volBtn = new Horology.UIButton({
+        x: cx + 71,
+        y: cy + 2,
+        width: 114,
+        height: 36,
+        label: `Vol: ${volPct}%`,
+        variant: 'cream',
+        fontSize: 13,
+        radius: 11,
+        onClick: () => {
+          if (sound && sound.stepVolume) {
+            const cur = sound.getVolume();
+            const next = cur >= 0.95 ? 0.25 : Math.min(1, cur + 0.25);
+            sound.setVolume(next);
+            sound.playClick();
+            volBtn.label = `Vol: ${Math.round(next * 100)}%`;
+          }
+        },
+      });
+
       this.buttons = [
+        soundBtn,
+        musicBtn,
+        volBtn,
         new Horology.UIButton({
           x: cx - 185,
-          y: cy + 34,
+          y: cy + 50,
           width: 175,
-          height: 50,
+          height: 46,
           label: 'Resume',
           variant: 'primary',
           fontSize: 18,
@@ -132,9 +197,9 @@
         }),
         new Horology.UIButton({
           x: cx + 10,
-          y: cy + 34,
+          y: cy + 50,
           width: 175,
-          height: 50,
+          height: 46,
           label: 'How to Play',
           variant: 'lavender',
           fontSize: 18,
@@ -146,7 +211,7 @@
         }),
         new Horology.UIButton({
           x: cx - 110,
-          y: cy + 96,
+          y: cy + 108,
           width: 220,
           height: 44,
           label: '← Level Select',

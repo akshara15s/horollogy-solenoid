@@ -537,6 +537,9 @@
 
       this.selectedPlungerIndex = index;
       plunger.activate();
+      if (Horology.Sound && Horology.Sound.playMagneticPulse) {
+        Horology.Sound.playMagneticPulse(index);
+      }
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
@@ -739,6 +742,9 @@
 
       if (this.clockwork) {
         this.clockwork.update(dt, context);
+        if (Horology.Sound && Horology.Sound.playGearTick) {
+          Horology.Sound.playGearTick(dt);
+        }
       }
       if (this.particles) {
         this.particles.update(dt);

@@ -1,27 +1,147 @@
 /**
- * @fileoverview Zero-dependency Web Audio synthesizer for soft horological chimes,
- * ticks, and pulse feedback with mute toggle.
+ * @fileoverview Zero-dependency Web Audio synthesizer for original mechanical
+ * horology SFX (magnetic pulses, pin-locks, rotating gears, gravity shifts,
+ * hazards, level completion), optional music-box BGM, mute & volume controls,
+ * and strict browser autoplay-policy compliance.
  */
 (function (global) {
   'use strict';
 
   const Horology = (global.Horology = global.Horology || {});
 
+  const BGM_MELODY = [
+    523.25, 659.25, 783.99, 987.77,
+    880.0, 783.99, 659.25, 587.33,
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 659.25, 523.25, 392.0,
+  ];
+
   /**
-   * Generates gentle pastel-toned chimes using Web Audio API without external audio files.
+   * Manages Web Audio synthesis, autoplay gesture unlocking, volume, mute, and BGM.
    */
   class SoundManager {
     constructor() {
       this.muted = false;
+      this.musicEnabled = true;
+      this.volume = 0.7; // [0, 1]
+
       this.ctx = null;
+      this.masterGain = null;
+      this.unlocked = false;
+
+      this._bgmTimer = null;
+      this._bgmStep = 0;
+      this._gearTickCooldown = 0;
+
+      this._bindAutoplayUnlock();
     }
 
     /**
-     * Returns whether sound is currently muted.
+     * Waits for a real user gesture before creating or resuming AudioContext.
+     * @private
+     */
+    _bindAutoplayUnlock() {
+      if (typeof global.addEventListener !== 'function') {
+        return;
+      }
+      const unlock = () => {
+        this.unlocked = true;
+        this._ensureContext();
+        if (this.musicEnabled && !this.muted && !this._bgmTimer) {
+          this._startMusicLoop();
+        }
+      };
+      global.addEventListener('pointerdown', unlock, { passive: true });
+      global.addEventListener('keydown', unlock, { passive: true });
+
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            this._stopMusicLoop();
+          } else if (this.unlocked && this.musicEnabled && !this.muted) {
+            this._startMusicLoop();
+          }
+        });
+      }
+    }
+
+    /**
      * @returns {boolean}
      */
     isMuted() {
       return this.muted;
+    }
+
+    /**
+     * @returns {boolean}
+     */
+    isMusicEnabled() {
+      return this.musicEnabled;
+    }
+
+    /**
+     * @returns {number}
+     */
+    getVolume() {
+      return this.volume;
+    }
+
+    /**
+     * Exports current audio settings for persistence.
+     * @returns {{ muted: boolean, musicEnabled: boolean, volume: number }}
+     */
+    getSettings() {
+      return {
+        muted: this.muted,
+        musicEnabled: this.musicEnabled,
+        volume: this.volume,
+      };
+    }
+
+    /**
+     * Applies saved audio settings safely.
+     * @param {Object} settings
+     */
+    applySettings(settings) {
+      if (!settings || typeof settings !== 'object') {
+        return;
+      }
+      if (typeof settings.muted === 'boolean') {
+        this.muted = settings.muted;
+      }
+      if (typeof settings.musicEnabled === 'boolean') {
+        this.musicEnabled = settings.musicEnabled;
+      }
+      if (typeof settings.volume === 'number' && !Number.isNaN(settings.volume)) {
+        this.volume = Math.max(0, Math.min(1, settings.volume));
+      }
+      this._syncMasterGain();
+      if (this.muted || !this.musicEnabled) {
+        this._stopMusicLoop();
+      } else if (this.unlocked) {
+        this._startMusicLoop();
+      }
+    }
+
+    /**
+     * Sets master volume in [0, 1].
+     * @param {number} value
+     * @returns {number}
+     */
+    setVolume(value) {
+      this.volume = Math.max(0, Math.min(1, Number(value) || 0));
+      this._syncMasterGain();
+      return this.volume;
+    }
+
+    /**
+     * Adjusts master volume by a relative delta (e.g. +0.15 or -0.15).
+     * @param {number} delta
+     * @returns {number}
+     */
+    stepVolume(delta) {
+      const next = Math.round((this.volume + delta) * 100) / 100;
+      return this.setVolume(next);
     }
 
     /**
@@ -30,19 +150,53 @@
      */
     toggleMute() {
       this.muted = !this.muted;
-      if (!this.muted) {
+      this._syncMasterGain();
+      if (this.muted) {
+        this._stopMusicLoop();
+      } else {
+        this.unlocked = true;
+        this._ensureContext();
         this.playClick();
+        if (this.musicEnabled) {
+          this._startMusicLoop();
+        }
       }
       return this.muted;
     }
 
     /**
-     * Lazily initializes AudioContext on user interaction.
+     * Toggles optional background music and returns the new musicEnabled boolean.
+     * @returns {boolean}
+     */
+    toggleMusic() {
+      this.musicEnabled = !this.musicEnabled;
+      if (!this.musicEnabled || this.muted) {
+        this._stopMusicLoop();
+      } else if (this.unlocked) {
+        this._ensureContext();
+        this._startMusicLoop();
+      }
+      return this.musicEnabled;
+    }
+
+    /**
+     * Updates Web Audio master gain node.
+     * @private
+     */
+    _syncMasterGain() {
+      if (this.masterGain && this.ctx) {
+        const target = this.muted ? 0 : this.volume;
+        this.masterGain.gain.setValueAtTime(target, this.ctx.currentTime);
+      }
+    }
+
+    /**
+     * Lazily initializes AudioContext strictly after a user gesture (autoplay-safe).
      * @returns {AudioContext|null}
      * @private
      */
     _ensureContext() {
-      if (this.muted) {
+      if (this.muted || !this.unlocked) {
         return null;
       }
       const AudioCtx = global.AudioContext || global.webkitAudioContext;
@@ -52,6 +206,9 @@
       if (!this.ctx) {
         try {
           this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
         } catch (err) {
           return null;
         }
@@ -63,17 +220,12 @@
     }
 
     /**
-     * Plays a single soft tonal note.
-     * @param {number} freq
-     * @param {number} duration
-     * @param {string} [type='sine']
-     * @param {number} [volume=0.08]
-     * @param {number} [delay=0]
+     * Schedules a gentle synthesized tone routed through masterGain.
      * @private
      */
-    _tone(freq, duration, type = 'sine', volume = 0.08, delay = 0) {
+    _tone(freq, duration, type = 'sine', volume = 0.08, delay = 0, slideToFreq = null) {
       const ctx = this._ensureContext();
-      if (!ctx) {
+      if (!ctx || !this.masterGain) {
         return;
       }
       const now = ctx.currentTime + delay;
@@ -81,15 +233,50 @@
       const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
+      if (slideToFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideToFreq), now + duration);
+      }
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.masterGain);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    }
+
+    /**
+     * Starts gentle music-box pocketwatch waltz background loop.
+     * @private
+     */
+    _startMusicLoop() {
+      if (this._bgmTimer || this.muted || !this.musicEnabled) {
+        return;
+      }
+      this._bgmTimer = global.setInterval(() => {
+        if (this.muted || !this.musicEnabled || !this.unlocked) {
+          return;
+        }
+        const freq = BGM_MELODY[this._bgmStep % BGM_MELODY.length];
+        this._tone(freq, 0.36, 'sine', 0.026, 0);
+        if (this._bgmStep % 4 === 0) {
+          this._tone(freq * 0.5, 0.52, 'triangle', 0.018, 0);
+        }
+        this._bgmStep += 1;
+      }, 480);
+    }
+
+    /**
+     * Stops the background music loop cleanly.
+     * @private
+     */
+    _stopMusicLoop() {
+      if (this._bgmTimer) {
+        global.clearInterval(this._bgmTimer);
+        this._bgmTimer = null;
+      }
     }
 
     /**
@@ -100,6 +287,16 @@
     }
 
     /**
+     * Magnetic solenoid pulse sound (coil hum + brisk electromagnetic snap).
+     * @param {number} [index=0]
+     */
+    playMagneticPulse(index = 0) {
+      const base = 220 + (index % 3) * 45;
+      this._tone(base, 0.11, 'triangle', 0.065, 0, base * 1.45);
+      this._tone(base * 2, 0.08, 'sine', 0.04, 0.02);
+    }
+
+    /**
      * Gentle magnetic plunger lock chime scaled by plunger index.
      * @param {number} index
      */
@@ -107,14 +304,27 @@
       const notes = [523.25, 659.25, 783.99];
       const f = notes[index % notes.length];
       this._tone(f, 0.16, 'sine', 0.09);
-      this._tone(f * 1.5, 0.18, 'triangle', 0.04, 0.05);
+      this._tone(f * 1.5, 0.18, 'triangle', 0.045, 0.05);
+    }
+
+    /**
+     * Subtle escapement gear tick sound (rate-limited so it never crowds the mix).
+     * @param {number} [dt=0]
+     */
+    playGearTick(dt = 0) {
+      this._gearTickCooldown = Math.max(0, this._gearTickCooldown - dt);
+      if (this._gearTickCooldown > 0) {
+        return;
+      }
+      this._gearTickCooldown = 0.9;
+      this._tone(1120, 0.028, 'triangle', 0.018, 0, 780);
     }
 
     /**
      * Soft warning tone on hazard slip or mistimed pulse.
      */
     playHazard() {
-      this._tone(240, 0.18, 'triangle', 0.08);
+      this._tone(240, 0.18, 'triangle', 0.085, 0, 170);
       this._tone(185, 0.22, 'sine', 0.07, 0.07);
     }
 
@@ -124,7 +334,7 @@
     playComplete() {
       const chord = [523.25, 659.25, 783.99, 1046.5];
       for (let i = 0; i < chord.length; i += 1) {
-        this._tone(chord[i], 0.28, 'sine', 0.08, i * 0.07);
+        this._tone(chord[i], 0.28, 'sine', 0.085, i * 0.07);
       }
     }
 

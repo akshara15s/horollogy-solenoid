@@ -129,25 +129,97 @@
         onClick: () => this.callbacks.onPause && this.callbacks.onPause(),
       });
 
+      this.musicButton = new Horology.UIButton({
+        x: 984,
+        y: 626,
+        width: 112,
+        height: 36,
+        label: Horology.Sound && Horology.Sound.isMusicEnabled() ? 'Music On' : 'Music Off',
+        variant: Horology.Sound && Horology.Sound.isMusicEnabled() ? 'lavender' : 'cream',
+        fontSize: 12.5,
+        radius: 11,
+        onClick: () => {
+          if (Horology.Sound && Horology.Sound.toggleMusic) {
+            Horology.Sound.toggleMusic();
+            if (this.callbacks.onAudioChanged) {
+              this.callbacks.onAudioChanged();
+            }
+          }
+          this.syncSoundButton();
+        },
+      });
+
+      this.volDownButton = new Horology.UIButton({
+        x: 1106,
+        y: 626,
+        width: 42,
+        height: 36,
+        label: 'Vol -',
+        variant: 'cream',
+        fontSize: 11.5,
+        radius: 11,
+        onClick: () => {
+          if (Horology.Sound && Horology.Sound.stepVolume) {
+            Horology.Sound.stepVolume(-0.15);
+            Horology.Sound.playClick();
+            if (this.callbacks.onAudioChanged) {
+              this.callbacks.onAudioChanged();
+            }
+          }
+          this.syncSoundButton();
+        },
+      });
+
+      this.volUpButton = new Horology.UIButton({
+        x: 1200,
+        y: 626,
+        width: 42,
+        height: 36,
+        label: 'Vol +',
+        variant: 'cream',
+        fontSize: 11.5,
+        radius: 11,
+        onClick: () => {
+          if (Horology.Sound && Horology.Sound.stepVolume) {
+            Horology.Sound.stepVolume(0.15);
+            Horology.Sound.playClick();
+            if (this.callbacks.onAudioChanged) {
+              this.callbacks.onAudioChanged();
+            }
+          }
+          this.syncSoundButton();
+        },
+      });
+
       this.buttons = [
         this.levelsButton,
         this.guideButton,
         this.soundButton,
         this.restartButton,
         this.pauseButton,
+        this.musicButton,
+        this.volDownButton,
+        this.volUpButton,
       ];
     }
 
     /**
-     * Syncs the sound button label and variant with SoundManager.
+     * Syncs the sound & music button labels and variants with SoundManager.
      */
     syncSoundButton() {
-      if (!this.soundButton || !Horology.Sound) {
+      if (!Horology.Sound) {
         return;
       }
-      const muted = Horology.Sound.isMuted();
-      this.soundButton.label = muted ? 'Sound Off' : 'Sound On';
-      this.soundButton.variant = muted ? 'cream' : 'mint';
+      if (this.soundButton) {
+        const muted = Horology.Sound.isMuted();
+        this.soundButton.label = muted ? 'Sound Off' : 'Sound On';
+        this.soundButton.variant = muted ? 'cream' : 'mint';
+      }
+      if (this.musicButton) {
+        const musicOn = Horology.Sound.isMusicEnabled ? Horology.Sound.isMusicEnabled() : true;
+        this.musicButton.label = musicOn ? 'Music On' : 'Music Off';
+        this.musicButton.variant = musicOn ? 'lavender' : 'cream';
+      }
     }
 
     /**
@@ -613,6 +685,25 @@
       ctx.fillStyle = P.warmInkMuted;
       ctx.font = `600 10.5px ${FONTS.mono}`;
       ctx.fillText('A/D OR ←/→: MOVE  •  MOUSE + SPACE: PULSE', cx, 554);
+
+      // Compact Audio Mixer Strip below Right Wing
+      traceRoundedRect(ctx, x, 594, w, 82, 16);
+      ctx.fillStyle = P.whiteGlass;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      const volPct = Horology.Sound ? Math.round(Horology.Sound.getVolume() * 100) : 70;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 10.5px ${FONTS.mono}`;
+      ctx.fillText('AUDIO & MUSIC', x + 16, 610);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 12.5px ${FONTS.mono}`;
+      ctx.fillText(`${volPct}%`, 1174, 644);
     }
 
     /**
