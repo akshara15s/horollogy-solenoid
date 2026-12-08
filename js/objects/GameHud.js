@@ -335,15 +335,32 @@
       // Divider 3
       this._drawDivider(ctx, barX + 544, barY + 12, barH - 24);
 
-      // Remaining Lives (Jewel Hearts)
-      ctx.fillStyle = P.warmInkMuted;
+      // Remaining Lives (Three Jewel Hearts)
+      const maxLives = state.maxLives || 3;
+      const dmgFlash = state.damageFlash || 0;
+      ctx.fillStyle = dmgFlash > 0.15 ? '#a94b63' : P.warmInkMuted;
       ctx.font = `700 11px ${FONTS.mono}`;
-      ctx.fillText(`LIVES (${state.lives}/3)`, barX + 560, barY + 18);
+      ctx.fillText(`LIVES (${state.lives}/${maxLives})`, barX + 560, barY + 18);
 
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < maxLives; i += 1) {
         const lx = barX + 572 + i * 26;
         const alive = i < state.lives;
+        const justLost = !alive && i === state.lives && dmgFlash > 0.05;
+        if (alive && dmgFlash > 0.1) {
+          ctx.beginPath();
+          ctx.arc(lx, barY + 40, 12, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(225, 134, 155, ${dmgFlash * 0.35})`;
+          ctx.fill();
+        }
+        ctx.save();
+        if (justLost) {
+          const s = 1 + Math.sin(dmgFlash * Math.PI) * 0.28;
+          ctx.translate(lx, barY + 40);
+          ctx.scale(s, s);
+          ctx.translate(-lx, -(barY + 40));
+        }
         this._drawJewelHeart(ctx, lx, barY + 40, alive ? P.blushDeep : P.creamDeep, alive);
+        ctx.restore();
       }
 
       // Subtle center mark anchor (unused var guard)

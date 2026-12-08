@@ -245,6 +245,8 @@
         title: 'Caliber Jammed',
         accentColor: Horology.PALETTE.blushPink,
       });
+      this.cardWidth = 540;
+      this.cardHeight = 376;
     }
 
     /**
@@ -256,29 +258,56 @@
       const cy = context.height * 0.5;
       const level = payload.level || 1;
       const score = payload.score || 0;
+      const activatedLocks = payload.activatedLocks !== undefined ? payload.activatedLocks : 0;
+      const totalLocks = payload.totalLocks !== undefined ? payload.totalLocks : 0;
+      const mistakes = payload.mistakes !== undefined ? payload.mistakes : 0;
       const cfg = Horology.getLevelConfig(level);
-      this.payload = { level, score };
-      this.subtitle = `Level ${level}: ${cfg.name}  •  Score ${score}`;
+      const prog = Horology.Progression;
+      const savedBest = prog && prog.getBestScore ? prog.getBestScore(level) : 0;
+
+      this.payload = {
+        level,
+        score,
+        activatedLocks,
+        totalLocks,
+        mistakes,
+        savedBest,
+      };
+      this.subtitle = `Level ${level}: ${cfg.name}  •  0 / 3 Hearts Remaining`;
+      const btnY = cy + 112;
       this.buttons = [
         new Horology.UIButton({
-          x: cx - 175,
-          y: cy + 52,
-          width: 165,
-          height: 52,
+          x: cx - 238,
+          y: btnY,
+          width: 152,
+          height: 48,
           label: 'Retry Level',
           variant: 'blush',
-          fontSize: 18,
+          fontSize: 16.5,
+          radius: 15,
           onClick: () => context.stateManager.transitionTo('playing', { level }),
         }),
         new Horology.UIButton({
-          x: cx + 10,
-          y: cy + 52,
-          width: 165,
-          height: 52,
+          x: cx - 76,
+          y: btnY,
+          width: 152,
+          height: 48,
           label: 'Level Select',
-          variant: 'cream',
-          fontSize: 18,
+          variant: 'lavender',
+          fontSize: 16.5,
+          radius: 15,
           onClick: () => context.stateManager.transitionTo('level-select'),
+        }),
+        new Horology.UIButton({
+          x: cx + 86,
+          y: btnY,
+          width: 152,
+          height: 48,
+          label: 'Main Menu',
+          variant: 'cream',
+          fontSize: 16.5,
+          radius: 15,
+          onClick: () => context.stateManager.transitionTo('menu'),
         }),
       ];
     }
@@ -291,7 +320,74 @@
       super.update(dt, context);
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
         context.stateManager.transitionTo('playing', { level: this.payload.level || 1 });
+      } else if (context.input.wasKeyPressed('Escape')) {
+        context.stateManager.transitionTo('level-select');
       }
+    }
+
+    /**
+     * Renders depleted hearts, run telemetry, saved-progress guarantee, and recovery actions.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} context
+     */
+    render(ctx, context) {
+      super.render(ctx, context);
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+      const cy = context.height * 0.5;
+      const d = this.payload || {};
+
+      ctx.save();
+      // Depleted 3-heart row
+      const heartY = cy - 4;
+      for (let i = 0; i < 3; i += 1) {
+        const hx = cx + (i - 1) * 34;
+        ctx.save();
+        ctx.translate(hx, heartY);
+        ctx.beginPath();
+        ctx.moveTo(0, 8);
+        ctx.bezierCurveTo(-11, 0, -11, -9, -4.5, -9);
+        ctx.bezierCurveTo(-1, -9, 0, -5.5, 0, -4.5);
+        ctx.bezierCurveTo(0, -5.5, 1, -9, 4.5, -9);
+        ctx.bezierCurveTo(11, -9, 11, 0, 0, 8);
+        ctx.closePath();
+        ctx.fillStyle = P.creamDeep;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = P.blushDeep;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Run telemetry summary pill
+      traceRoundedRect(ctx, cx - 224, cy + 20, 448, 46, 13);
+      ctx.fillStyle = 'rgba(246, 202, 211, 0.25)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.blushDeep;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 13px ${FONTS.mono}`;
+      ctx.fillText(
+        `RUN SCORE: ${d.score || 0}   •   LOCKS: ${d.activatedLocks || 0}/${d.totalLocks || 0}   •   MISTAKES: ${d.mistakes || 0}`,
+        cx,
+        cy + 43
+      );
+
+      // Saved progression guarantee note
+      ctx.fillStyle = '#50826d';
+      ctx.font = `600 12.5px ${FONTS.ui}`;
+      ctx.fillText(
+        `Saved best on this caliber: ${d.savedBest || 0}  •  Completed levels & scores preserved.`,
+        cx,
+        cy + 84
+      );
+      ctx.restore();
     }
   }
 

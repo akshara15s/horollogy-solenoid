@@ -31,7 +31,9 @@
       this.goodHits = 0;
       this.lastRhythmGrade = '';
       this.lastRhythmTimer = 0;
+      this.maxLives = 3;
       this.integrity = 3;
+      this.damageFlash = 0;
       this.gravityEngine = new Horology.GravityEngine({
         rotationEnabled: false,
         pulsesPerRotation: 5,
@@ -99,7 +101,9 @@
       this.goodHits = 0;
       this.lastRhythmGrade = '';
       this.lastRhythmTimer = 0;
+      this.maxLives = 3;
       this.integrity = 3;
+      this.damageFlash = 0;
       this.gravityEngine = new Horology.GravityEngine({
         rotationEnabled: Boolean(this.levelConfig.gravityRotationEnabled),
         pulsesPerRotation: this.levelConfig.pulsesPerRotation || 5,
@@ -527,6 +531,43 @@
     }
 
     /**
+     * Applies single-heart life loss, visual/audio damage feedback, and transitions
+     * to Game Over if all three hearts are depleted (without erasing saved progression).
+     * @param {Object} context
+     * @param {string} reason
+     * @param {Object} [sourcePos]
+     * @private
+     */
+    _triggerLifeLoss(context, reason, sourcePos) {
+      this.integrity = Math.max(0, this.integrity - 1);
+      this.damageFlash = 1.0;
+      this.chamberKick = 1.0;
+      if (this.pulseEffects && sourcePos) {
+        this.pulseEffects.spawnRing(sourcePos.x, sourcePos.y, 72, Horology.PALETTE.blushDeep, 0.55);
+        this.pulseEffects.spawnCallout(sourcePos.x, sourcePos.y - 34, '-1 ♥', '#a94b63');
+      }
+      if (this.particles && sourcePos) {
+        this.particles.emitBurst(sourcePos.x, sourcePos.y, Horology.PALETTE.blushDeep, 12);
+      }
+      if (Horology.Sound) {
+        Horology.Sound.playHazard();
+      }
+      this.statusToast = reason;
+      this.toastTimer = 2.4;
+      if (this.integrity <= 0) {
+        context.stateManager.change('game-over', {
+          level: this.level,
+          score: this.score,
+          activatedLocks: this._getUnlockedPinLockCount(),
+          totalLocks: this.pinLocks.length,
+          successfulActivations: this.successfulActivations,
+          sequenceLength: this.sequence.length,
+          mistakes: this.mistakeCount,
+        });
+      }
+    }
+
+    /**
      * Applies fair single-life hazard damage with an invulnerability window.
      * @param {Object} context
      * @param {string} reason
@@ -540,24 +581,9 @@
       if (this.player) {
         this.player.triggerInvulnerability(1.6);
       }
-      this.integrity -= 1;
       this.mistakeCount += 1;
       this.pulseActionTimer = this.pulseActionMax;
-      this.chamberKick = 1;
-      if (this.pulseEffects && sourcePos) {
-        this.pulseEffects.emitActivation(sourcePos, null, false);
-      }
-      if (Horology.Sound) {
-        Horology.Sound.playHazard();
-      }
-      this.statusToast = reason;
-      this.toastTimer = 2.4;
-      if (this.integrity <= 0) {
-        context.stateManager.change('game-over', {
-          level: this.level,
-          score: this.score,
-        });
-      }
+      this._triggerLifeLoss(context, reason, sourcePos);
     }
 
     /**
@@ -699,18 +725,14 @@
 
         const expectedCfg = PLUNGER_COLORS[result.expectedNode] || PLUNGER_COLORS[0];
         if (result.lifeLost) {
-          this.integrity -= 1;
-          this.statusToast = `3 mistakes reached (-1 life). Next: [${expectedCfg.keyLabel}] ${expectedCfg.name}!`;
+          this._triggerLifeLoss(
+            context,
+            `3 mistakes reached (-1 heart). Next: [${expectedCfg.keyLabel}] ${expectedCfg.name}!`,
+            plunger
+          );
         } else {
           this.statusToast = `Almost! Try [${expectedCfg.keyLabel}] ${expectedCfg.name} next (Mistake ${result.mistakesInBuffer}/${result.mistakesPerLife})`;
-        }
-        this.toastTimer = 2.4;
-
-        if (this.integrity <= 0) {
-          context.stateManager.change('game-over', {
-            level: this.level,
-            score: this.score,
-          });
+          this.toastTimer = 2.4;
         }
       }
     }
@@ -735,6 +757,9 @@
       }
       if (this.lastRhythmTimer > 0) {
         this.lastRhythmTimer = Math.max(0, this.lastRhythmTimer - dt);
+      }
+      if (this.damageFlash > 0) {
+        this.damageFlash = Math.max(0, this.damageFlash - dt * 2.2);
       }
 
       if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
@@ -762,18 +787,13 @@
       }
       if (this.pulseActionTimer <= 0) {
         this.pulseActionTimer = this.pulseActionMax;
-        this.integrity -= 1;
         this.mistakeCount += 1;
-        if (Horology.Sound) {
-          Horology.Sound.playHazard();
-        }
-        this.statusToast = 'Pulse window expired! Tension slipped.';
-        this.toastTimer = 2.2;
+        this._triggerLifeLoss(
+          context,
+          'Pulse window expired! (-1 heart)',
+          this.player || { x: context.width * 0.5, y: context.height * 0.5 }
+        );
         if (this.integrity <= 0) {
-          context.stateManager.change('game-over', {
-            level: this.level,
-            score: this.score,
-          });
           return;
         }
       }
@@ -1049,6 +1069,32 @@
 
       ctx.restore();
 
+      // Subtle pastel-rose edge flash on heart loss
+      if (this.damageFlash > 0.01) {
+        const P = Horology.PALETTE;
+        ctx.save();
+        const dmgGrad = ctx.createRadialGradient(
+          w * 0.5,
+          h * 0.5,
+          watchRadius * 0.65,
+          w * 0.5,
+          h * 0.5,
+          w * 0.62
+        );
+        dmgGrad.addColorStop(0, 'rgba(225, 134, 155, 0)');
+        dmgGrad.addColorStop(1, `rgba(225, 134, 155, ${(this.damageFlash * 0.34).toFixed(3)})`);
+        ctx.fillStyle = dmgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, watchRadius - 4, 0, Math.PI * 2);
+        ctx.strokeStyle = P.blushDeep;
+        ctx.globalAlpha = this.damageFlash * 0.65;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Complete Game HUD
       if (this.hud) {
         const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
@@ -1064,6 +1110,8 @@
           expectedPlungerIndex: this.sequence[this.sequenceIndex] || 0,
           plungerColors: PLUNGER_COLORS,
           lives: this.integrity,
+          maxLives: this.maxLives,
+          damageFlash: this.damageFlash,
           time: this.time,
           gravityAngle: this.gravityAngle,
           gravityDirection: this.gravityEngine ? this.gravityEngine.getDirection() : null,
