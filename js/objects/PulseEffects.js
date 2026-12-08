@@ -16,6 +16,7 @@
       this.rings = [];
       this.energyPulses = [];
       this.floatingLabels = [];
+      this.gravityShifts = [];
     }
 
     /**
@@ -108,11 +109,40 @@
     }
 
     /**
+     * Emits a satisfying clockwise gravity-shift shockwave and sweep arc from center.
+     * @param {number} cx
+     * @param {number} cy
+     * @param {number} targetAngle New gravity angle in radians.
+     * @param {string} directionLabel
+     */
+    emitGravityShift(cx, cy, targetAngle, directionLabel) {
+      const P = Horology.PALETTE;
+      this.spawnRing(cx, cy, 248, P.lavenderDeep, 0.72);
+      this.spawnRing(cx, cy, 180, P.butterDeep, 0.56);
+      this.gravityShifts.push({
+        cx,
+        cy,
+        endAngle: targetAngle,
+        startAngle: targetAngle - Math.PI * 0.5,
+        life: 0.75,
+        maxLife: 0.75,
+      });
+      this.spawnCallout(cx, cy - 72, `GRAVITY → ${directionLabel.toUpperCase()}!`, P.warmInk);
+    }
+
+    /**
      * Updates active rings, travelling energy bolts, and callouts.
      * @param {number} dt
      */
     update(dt) {
       this.time += dt;
+
+      for (let i = this.gravityShifts.length - 1; i >= 0; i -= 1) {
+        this.gravityShifts[i].life -= dt;
+        if (this.gravityShifts[i].life <= 0) {
+          this.gravityShifts.splice(i, 1);
+        }
+      }
 
       for (let i = this.rings.length - 1; i >= 0; i -= 1) {
         const ring = this.rings[i];
@@ -290,6 +320,37 @@
         ctx.lineWidth = 2;
         ctx.strokeStyle = b.strokeColor;
         ctx.stroke();
+      }
+
+      // Gravity-shift clockwise sweep arcs
+      for (let i = 0; i < this.gravityShifts.length; i += 1) {
+        const gs = this.gravityShifts[i];
+        const t = 1 - gs.life / gs.maxLife;
+        const alpha = (1 - t) * 0.85;
+        const sweepEnd = gs.startAngle + (gs.endAngle - gs.startAngle) * Math.min(1, t * 1.4);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(gs.cx, gs.cy, 88 + t * 24, gs.startAngle, sweepEnd);
+        ctx.strokeStyle = Horology.PALETTE.lavenderDeep;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Clockwise arrowhead at leading edge
+        const r = 88 + t * 24;
+        const ax = gs.cx + Math.cos(sweepEnd) * r;
+        const ay = gs.cy + Math.sin(sweepEnd) * r;
+        const tangent = sweepEnd + Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(tangent) * 8, ay + Math.sin(tangent) * 8);
+        ctx.lineTo(ax - Math.cos(tangent - 0.65) * 9, ay - Math.sin(tangent - 0.65) * 9);
+        ctx.lineTo(ax - Math.cos(tangent + 0.65) * 9, ay - Math.sin(tangent + 0.65) * 9);
+        ctx.closePath();
+        ctx.fillStyle = Horology.PALETTE.butterDeep;
+        ctx.fill();
+        ctx.restore();
       }
 
       // Floating callout text

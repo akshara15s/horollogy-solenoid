@@ -382,44 +382,74 @@
       const x = 970;
       const w = 286;
 
-      // Card 1: Gravity Direction Compass
-      this._renderWingCard(ctx, x, 134, w, 224, 'GRAVITY DIRECTION', P.lavender, P.lavenderDeep);
+      // Card 1: Gravity Direction Compass & Clockwise Rotation Countdown
+      this._renderWingCard(ctx, x, 134, w, 232, 'GRAVITY DIRECTION', P.lavender, P.lavenderDeep);
 
       const cx = x + w * 0.5;
-      const cy = 248;
+      const cy = 228;
+      const animTime = state.time || 0;
+      const rotEnabled = Boolean(state.gravityRotationEnabled);
+      const counted = state.gravityPulsesCounted || 0;
+      const totalPerShift = state.gravityPulsesPerRotation || 5;
+      const remaining = state.gravityPulsesRemaining !== undefined ? state.gravityPulsesRemaining : 0;
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
       ctx.fillStyle = P.ivory;
       ctx.fill();
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.4;
       ctx.strokeStyle = P.lavenderDeep;
       ctx.stroke();
+
+      // Animated clockwise rotation indicator arc around HUD compass when rotation is enabled
+      if (rotEnabled) {
+        const spinSpeed = remaining === 1 ? 2.6 : 1.1;
+        const arcStart = (animTime * spinSpeed) % (Math.PI * 2);
+        const arcEnd = arcStart + Math.PI * 0.65;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 50, arcStart, arcEnd);
+        ctx.strokeStyle = remaining === 1 ? P.butterDeep : P.lavenderDeep;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Clockwise arrowhead at leading edge
+        const ax = cx + Math.cos(arcEnd) * 50;
+        const ay = cy + Math.sin(arcEnd) * 50;
+        const tangent = arcEnd + Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(tangent) * 6, ay + Math.sin(tangent) * 6);
+        ctx.lineTo(ax - Math.cos(tangent - 0.6) * 6.5, ay - Math.sin(tangent - 0.6) * 6.5);
+        ctx.lineTo(ax - Math.cos(tangent + 0.6) * 6.5, ay - Math.sin(tangent + 0.6) * 6.5);
+        ctx.closePath();
+        ctx.fillStyle = remaining === 1 ? P.butterDeep : P.lavenderDeep;
+        ctx.fill();
+      }
 
       // Compass ticks
       for (let i = 0; i < 8; i += 1) {
         const a = (i / 8) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 38, cy + Math.sin(a) * 38);
-        ctx.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+        ctx.moveTo(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
+        ctx.lineTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40);
         ctx.strokeStyle = P.softGold;
-        ctx.lineWidth = i % 2 === 0 ? 2 : 1.2;
+        ctx.lineWidth = i % 2 === 0 ? 1.8 : 1.1;
         ctx.stroke();
       }
 
       const gx = Math.cos(state.gravityAngle);
       const gy = Math.sin(state.gravityAngle);
       ctx.beginPath();
-      ctx.moveTo(cx - gx * 14, cy - gy * 14);
-      ctx.lineTo(cx + gx * 32, cy + gy * 32);
+      ctx.moveTo(cx - gx * 12, cy - gy * 12);
+      ctx.lineTo(cx + gx * 28, cy + gy * 28);
       ctx.strokeStyle = P.lavenderDeep;
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.2;
       ctx.lineCap = 'round';
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx + gx * 32, cy + gy * 32, 6, 0, Math.PI * 2);
+      ctx.arc(cx + gx * 28, cy + gy * 28, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = P.butterDeep;
       ctx.fill();
 
@@ -427,8 +457,34 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = P.warmInk;
-      ctx.font = `700 16px ${FONTS.ui}`;
-      ctx.fillText(`${gravInfo.label} (${gravInfo.degrees}°)`, cx, 324);
+      ctx.font = `700 15.5px ${FONTS.ui}`;
+      ctx.fillText(`${gravInfo.label} (${gravInfo.degrees}°)`, cx, 294);
+
+      if (rotEnabled) {
+        // 5-pip countdown until next 90-deg clockwise shift
+        for (let i = 0; i < totalPerShift; i += 1) {
+          const px = cx - ((totalPerShift - 1) * 18) * 0.5 + i * 18;
+          const filled = i < counted;
+          ctx.beginPath();
+          ctx.arc(px, 319, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = filled ? P.butterDeep : P.creamWarm;
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = P.lavenderDeep;
+          ctx.stroke();
+        }
+        const cwNames = ['Down', 'Left', 'Up', 'Right'];
+        const curName = state.gravityDirection ? state.gravityDirection.label : gravInfo.label;
+        const curIdx = Math.max(0, cwNames.indexOf(curName));
+        const nextName = cwNames[(curIdx + 1) % 4];
+        ctx.fillStyle = remaining === 1 ? '#a94b63' : P.warmInkSoft;
+        ctx.font = `700 11.5px ${FONTS.mono}`;
+        ctx.fillText(`SHIFT IN ${remaining} PULSE${remaining === 1 ? '' : 'S'} ↻ ${nextName.toUpperCase()}`, cx, 344);
+      } else {
+        ctx.fillStyle = '#50826d';
+        ctx.font = `700 11.5px ${FONTS.mono}`;
+        ctx.fillText('STEADY GRAVITY (LEVEL 1)', cx, 330);
+      }
       ctx.restore();
 
       // Card 2: Next Target, Mistake Cushion & Shortcuts

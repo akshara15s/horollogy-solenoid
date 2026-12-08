@@ -43,6 +43,7 @@
         substeps: 3,
       });
       this.chamberKick = 0;
+      this.gravitySway = 0;
       this.bgGears = [];
       this.plungers = [];
       this.pinLocks = [];
@@ -114,6 +115,7 @@
 
       this.pulseEffects = new Horology.PulseEffects();
       this.chamberKick = 0;
+      this.gravitySway = 0;
       this.chamberPlatforms = new Horology.ChamberPlatforms(cx, cy, 228);
       this.player = new Horology.PlayerBot({
         x: cx,
@@ -388,8 +390,23 @@
         }
         const unlockedCount = this._getUnlockedPinLockCount();
         if (gravEvent && gravEvent.rotated) {
+          this.gravitySway = 1;
+          if (this.pulseEffects) {
+            this.pulseEffects.emitGravityShift(
+              plunger.cx,
+              plunger.cy,
+              this.gravityEngine.targetAngle,
+              gravEvent.direction.label
+            );
+          }
+          if (this.particles && this.player) {
+            this.particles.emitBurst(this.player.x, this.player.y, Horology.PALETTE.lavender, 14);
+          }
+          if (Horology.Sound) {
+            Horology.Sound.playGravityShift();
+          }
           this.statusToast = `Gravity rotated 90° clockwise → ${gravEvent.direction.label}!`;
-          this.toastTimer = 2.4;
+          this.toastTimer = 2.6;
         } else {
           this.statusToast =
             result.streak >= 2
@@ -517,6 +534,7 @@
         this.pulseEffects.update(dt);
       }
       this.chamberKick = Math.max(0, this.chamberKick - dt * 6);
+      this.gravitySway = Math.max(0, this.gravitySway - dt * 1.4);
       for (let i = 0; i < this.bgGears.length; i += 1) {
         this.bgGears[i].update(dt, context);
       }
@@ -672,6 +690,12 @@
         const kickOffset = Math.sin(this.chamberKick * Math.PI * 3) * this.chamberKick * 3.2;
         ctx.translate(kickOffset, kickOffset * 0.5);
       }
+      if (this.gravitySway > 0.01) {
+        const tilt = Math.sin(this.gravitySway * Math.PI * 2.5) * this.gravitySway * 0.018;
+        ctx.translate(cx, cy);
+        ctx.rotate(tilt);
+        ctx.translate(-cx, -cy);
+      }
       if (this.clockwork) {
         this.clockwork.renderCaseAndPlates(ctx);
       }
@@ -747,6 +771,7 @@
           expectedPlungerIndex: this.sequence[this.sequenceIndex] || 0,
           plungerColors: PLUNGER_COLORS,
           lives: this.integrity,
+          time: this.time,
           gravityAngle: this.gravityAngle,
           gravityDirection: this.gravityEngine ? this.gravityEngine.getDirection() : null,
           gravityPulsesCounted: this.gravityEngine ? this.gravityEngine.validPulseCounter : 0,
@@ -855,6 +880,30 @@
       ctx.arc(cx + gx * 36, cy + gy * 36, 6, 0, Math.PI * 2);
       ctx.fillStyle = P.butterDeep;
       ctx.fill();
+
+      // Clockwise rotation countdown ring & orbiting arrow on center Gravity Core
+      if (this.gravityEngine && this.gravityEngine.rotationEnabled) {
+        const rem = this.gravityEngine.getPulsesRemaining();
+        const spin = (this.time * (rem === 1 ? 2.4 : 1.0)) % (Math.PI * 2);
+        const arcEnd = spin + Math.PI * 0.55;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 48, spin, arcEnd);
+        ctx.strokeStyle = rem === 1 ? P.butterDeep : 'rgba(178, 163, 218, 0.72)';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        const ax = cx + Math.cos(arcEnd) * 48;
+        const ay = cy + Math.sin(arcEnd) * 48;
+        const tan = arcEnd + Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(tan) * 5.5, ay + Math.sin(tan) * 5.5);
+        ctx.lineTo(ax - Math.cos(tan - 0.6) * 6, ay - Math.sin(tan - 0.6) * 6);
+        ctx.lineTo(ax - Math.cos(tan + 0.6) * 6, ay - Math.sin(tan + 0.6) * 6);
+        ctx.closePath();
+        ctx.fillStyle = rem === 1 ? P.butterDeep : P.lavenderDeep;
+        ctx.fill();
+      }
 
       ctx.fillStyle = P.warmInkSoft;
       ctx.font = `700 11px ${FONTS.mono}`;

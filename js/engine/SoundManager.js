@@ -127,6 +127,15 @@
         this._tone(chord[i], 0.28, 'sine', 0.08, i * 0.07);
       }
     }
+
+    /**
+     * Gentle harmonic sweep on 90-degree clockwise gravity rotation.
+     */
+    playGravityShift() {
+      this._tone(392.0, 0.16, 'sine', 0.07, 0);
+      this._tone(523.25, 0.22, 'triangle', 0.07, 0.06);
+      this._tone(659.25, 0.24, 'sine', 0.06, 0.12);
+    }
   }
 
   Horology.Sound = new SoundManager();
