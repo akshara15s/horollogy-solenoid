@@ -28,6 +28,7 @@
       this.particles = null;
       this.bgGears = [];
       this.plungers = [];
+      this.selectedPlungerIndex = 0;
       this.sequence = [];
       this.sequenceIndex = 0;
       this.coilAngle = 0;
@@ -103,24 +104,23 @@
         }),
       ];
 
-      // Build 3 magnetic plungers & corresponding pin-locks around the watch dial
+      // Build 3 reusable MagneticPlunger objects around the watch dial
+      this.selectedPlungerIndex = 0;
       this.plungers = PLUNGER_COLORS.map((cfg, index) => {
         const angle = -Math.PI * 0.5 + ((index - 1) * Math.PI * 2) / 3;
-        return {
+        return new Horology.MagneticPlunger({
           index,
           label: cfg.name,
           fill: cfg.fill,
           border: cfg.border,
           key: cfg.key,
           keyLabel: cfg.keyLabel,
+          cx,
+          cy,
           angle,
-          extension: 0,
-          pulseTimer: 0,
-          locked: false,
-          x: cx + Math.cos(angle) * 170,
-          y: cy + Math.sin(angle) * 170,
+          orbitRadius: 172,
           hitRadius: 46,
-        };
+        });
       });
 
       this._generateSequence();
@@ -187,8 +187,8 @@
         return;
       }
 
-      plunger.extension = 1;
-      plunger.pulseTimer = 0.45;
+      this.selectedPlungerIndex = index;
+      plunger.activate();
 
       // Check hazard overlap with slipping mainspring coil arc
       const angleDiff = Math.abs(Math.atan2(
@@ -325,30 +325,37 @@
       this.coilAngle = (this.coilAngle + dt * cfg.coilSpeed) % (Math.PI * 2);
       this.coilWave += dt * 4.2;
 
+      // Keyboard plunger selection (Left/Right or A/D)
+      if (input.wasAnyKeyPressed(['ArrowLeft', 'KeyA'])) {
+        this.selectedPlungerIndex =
+          (this.selectedPlungerIndex + this.plungers.length - 1) % this.plungers.length;
+        if (Horology.Sound) {
+          Horology.Sound.playClick();
+        }
+      } else if (input.wasAnyKeyPressed(['ArrowRight', 'KeyD'])) {
+        this.selectedPlungerIndex =
+          (this.selectedPlungerIndex + 1) % this.plungers.length;
+        if (Horology.Sound) {
+          Horology.Sound.playClick();
+        }
+      }
+
       // Update plunger animations and check keyboard / pointer triggers
+      const expectedIndex = this.sequence[this.sequenceIndex];
       for (let i = 0; i < this.plungers.length; i += 1) {
         const plunger = this.plungers[i];
-        plunger.extension = Math.max(0, plunger.extension - dt * 3.2);
-        plunger.pulseTimer = Math.max(0, plunger.pulseTimer - dt);
+        plunger.selected = i === this.selectedPlungerIndex;
+        plunger.isNextTarget = i === expectedIndex;
 
-        if (input.wasKeyPressed(plunger.key)) {
+        const interaction = plunger.update(dt, context);
+
+        if (input.wasKeyPressed(plunger.key) || interaction.clicked) {
           this._triggerPlunger(i, context);
-        }
-
-        const dx = input.pointer.x - plunger.x;
-        const dy = input.pointer.y - plunger.y;
-        const hovered = dx * dx + dy * dy <= plunger.hitRadius * plunger.hitRadius;
-        if (hovered) {
-          input.setCursor('pointer');
-          if (input.pointer.justPressed) {
-            this._triggerPlunger(i, context);
-          }
         }
       }
 
       if (input.wasKeyPressed('Space')) {
-        const nextIndex = this.sequence[this.sequenceIndex] || 0;
-        this._triggerPlunger(nextIndex, context);
+        this._triggerPlunger(this.selectedPlungerIndex, context);
       }
     }
 
@@ -391,9 +398,9 @@
       // Central gravity compass & solenoid core
       this._renderGravityCore(ctx, cx, cy);
 
-      // Magnetic plungers and pin-locks
+      // Magnetic plungers
       for (let i = 0; i < this.plungers.length; i += 1) {
-        this._renderPlunger(ctx, cx, cy, this.plungers[i]);
+        this.plungers[i].render(ctx);
       }
 
       ctx.restore();
@@ -507,70 +514,6 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('GRAVITY', cx, cy - 3);
-      ctx.restore();
-    }
-
-    /**
-     * Draws a magnetic plunger node and its radial pin-lock track.
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {number} cx
-     * @param {number} cy
-     * @param {Object} plunger
-     * @private
-     */
-    _renderPlunger(ctx, cx, cy, plunger) {
-      const P = Horology.PALETTE;
-      const FONTS = Horology.FONTS;
-      const expectedIndex = this.sequence[this.sequenceIndex];
-      const isNextTarget = plunger.index === expectedIndex;
-
-      const dirX = Math.cos(plunger.angle);
-      const dirY = Math.sin(plunger.angle);
-      const pistonOffset = plunger.extension * 22;
-      const px = plunger.x - dirX * pistonOffset;
-      const py = plunger.y - dirY * pistonOffset;
-
-      ctx.save();
-
-      // Magnetic guide rail toward center pin-lock
-      ctx.beginPath();
-      ctx.moveTo(plunger.x, plunger.y);
-      ctx.lineTo(cx + dirX * 72, cy + dirY * 72);
-      ctx.strokeStyle = isNextTarget ? plunger.border : 'rgba(184, 145, 70, 0.35)';
-      ctx.lineWidth = isNextTarget ? 4 : 2;
-      ctx.setLineDash([6, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Target pulse halo
-      if (isNextTarget) {
-        const pulse = 1 + Math.sin(this.time * 6) * 0.08;
-        ctx.beginPath();
-        ctx.arc(px, py, 44 * pulse, 0, Math.PI * 2);
-        ctx.strokeStyle = plunger.border;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
-
-      // Plunger cap
-      ctx.beginPath();
-      ctx.arc(px, py, 34, 0, Math.PI * 2);
-      ctx.fillStyle = plunger.fill;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = plunger.border;
-      ctx.stroke();
-
-      ctx.fillStyle = P.warmInk;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `700 18px ${FONTS.ui}`;
-      ctx.fillText(plunger.keyLabel, px, py - 5);
-
-      ctx.font = `600 11px ${FONTS.ui}`;
-      ctx.fillStyle = P.warmInkSoft;
-      ctx.fillText(plunger.label, px, py + 13);
-
       ctx.restore();
     }
   }
