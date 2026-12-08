@@ -24,7 +24,7 @@
       this.score = 0;
       this.integrity = 3;
       this.gravityAngle = Math.PI * 0.5;
-      this.chamberGears = [];
+      this.clockwork = null;
       this.plungers = [];
       this.sequence = [];
       this.sequenceIndex = 0;
@@ -47,7 +47,6 @@
         return;
       }
 
-      const P = Horology.PALETTE;
       const cx = context.width * 0.5;
       const cy = context.height * 0.5 + 24;
 
@@ -64,38 +63,11 @@
       this.statusToast = `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
       this.toastTimer = 4.0;
 
-      this.chamberGears = [
-        new Horology.Gear({
-          x: cx - 155,
-          y: cy - 88,
-          radius: 72,
-          teeth: 14,
-          speed: 0.35,
-          fillColor: P.butterYellow,
-          jewelColor: P.blushDeep,
-          alpha: 0.65,
-        }),
-        new Horology.Gear({
-          x: cx + 150,
-          y: cy - 75,
-          radius: 62,
-          teeth: 12,
-          speed: -0.45,
-          fillColor: P.lavender,
-          jewelColor: P.skyDeep,
-          alpha: 0.65,
-        }),
-        new Horology.Gear({
-          x: cx,
-          y: cy + 95,
-          radius: 54,
-          teeth: 12,
-          speed: 0.5,
-          fillColor: P.mintGreen,
-          jewelColor: P.goldDark,
-          alpha: 0.55,
-        }),
-      ];
+      this.clockwork = new Horology.ClockworkEnvironment({
+        cx,
+        cy,
+        radius: 262,
+      });
 
       // Build 3 magnetic plungers & corresponding pin-locks around the watch dial
       this.plungers = PLUNGER_COLORS.map((cfg, index) => {
@@ -297,8 +269,8 @@
         }
       }
 
-      for (let i = 0; i < this.chamberGears.length; i += 1) {
-        this.chamberGears[i].update(dt, context);
+      if (this.clockwork) {
+        this.clockwork.update(dt, context);
       }
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
@@ -343,8 +315,7 @@
      * @param {Object} context
      */
     render(ctx, context) {
-      const P = Horology.PALETTE;
-      const { drawPastelBackdrop, createGoldGradient, drawDialTicks } = Horology.Draw;
+      const { drawPastelBackdrop } = Horology.Draw;
 
       const w = context.width;
       const h = context.height;
@@ -354,46 +325,18 @@
 
       drawPastelBackdrop(ctx, w, h);
 
-      // Outer watch bezel
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, watchRadius + 22, 0, Math.PI * 2);
-      ctx.fillStyle = createGoldGradient(
-        ctx,
-        cx - watchRadius,
-        cy - watchRadius,
-        watchRadius * 2,
-        watchRadius * 2
-      );
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = P.goldDark;
-      ctx.stroke();
-
-      // Inner porcelain dial face
-      ctx.beginPath();
-      ctx.arc(cx, cy, watchRadius, 0, Math.PI * 2);
-      ctx.fillStyle = P.ivory;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = P.softGold;
-      ctx.stroke();
-
-      // Clip interior mechanical gears to dial face
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, watchRadius - 4, 0, Math.PI * 2);
-      ctx.clip();
-
-      for (let i = 0; i < this.chamberGears.length; i += 1) {
-        this.chamberGears[i].render(ctx);
+      if (this.clockwork) {
+        this.clockwork.renderCaseAndPlates(ctx);
       }
 
-      // Slipping mainspring coil hazard arc
-      this._renderMainspringCoil(ctx, cx, cy, watchRadius - 24);
+      // Slipping mainspring coil hazard arc clipped to interior dial
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, watchRadius - 30, 0, Math.PI * 2);
+      ctx.clip();
+      this._renderMainspringCoil(ctx, cx, cy, watchRadius - 42);
       ctx.restore();
-
-      drawDialTicks(ctx, cx, cy, watchRadius - 6, 60, 5, P.goldDark);
 
       // Central gravity compass & solenoid core
       this._renderGravityCore(ctx, cx, cy);
