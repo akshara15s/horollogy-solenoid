@@ -231,7 +231,8 @@
   }
 
   /**
-   * Level-complete state overlay.
+   * Level-complete state overlay with animated stars, stats breakdown,
+   * celebration sparkles, Continue, Replay, and Level Select controls.
    */
   class LevelCompleteState extends BaseOverlayState {
     constructor() {
@@ -240,6 +241,8 @@
         title: 'Caliber Complete!',
         accentColor: Horology.PALETTE.mintGreen,
       });
+      this.time = 0;
+      this.celebrationParticles = null;
     }
 
     /**
@@ -247,25 +250,56 @@
      * @param {Object} payload
      */
     enter(context, payload = {}) {
+      const P = Horology.PALETTE;
       const cx = context.width * 0.5;
       const cy = context.height * 0.5;
       const level = payload.level || 1;
       const score = payload.score || 0;
+      const flawlessBonus = payload.flawlessBonus || 0;
+      const activatedLocks = payload.activatedLocks !== undefined ? payload.activatedLocks : 2;
+      const totalLocks = payload.totalLocks !== undefined ? payload.totalLocks : 2;
+      const mistakes = payload.mistakes || 0;
+      const stars = payload.stars || 1;
+
       const cfg = Horology.getLevelConfig(level);
       const hasNext = level < Horology.LEVELS.length;
-      this.payload = { level, score, hasNext };
+
+      this.time = 0;
+      this.title = `Level ${level} Complete!`;
+      this.payload = {
+        level,
+        score,
+        flawlessBonus,
+        activatedLocks,
+        totalLocks,
+        mistakes,
+        stars,
+        hasNext,
+      };
       this.subtitle = hasNext
-        ? `${cfg.name} attuned  •  Level ${level + 1} Unlocked!`
-        : `${cfg.name} attuned  •  All Calibers Mastered!`;
+        ? `${cfg.name}  •  Level ${level + 1} Unlocked!`
+        : `${cfg.name}  •  All Calibers Mastered!`;
+
+      this.celebrationParticles = new Horology.AmbientParticles({
+        width: context.width,
+        height: context.height,
+        count: 20,
+      });
+      this.celebrationParticles.emitBurst(cx - 140, cy - 60, P.mintGreen, 14);
+      this.celebrationParticles.emitBurst(cx + 140, cy - 60, P.butterYellow, 14);
+      this.celebrationParticles.emitBurst(cx, cy - 110, P.blushPink, 16);
+
+      const btnY = cy + 128;
       this.buttons = [
         new Horology.UIButton({
-          x: cx - 175,
-          y: cy + 52,
-          width: 165,
-          height: 52,
-          label: hasNext ? 'Next Caliber' : 'Level Select',
-          variant: 'mint',
-          fontSize: 18,
+          x: cx - 234,
+          y: btnY,
+          width: 158,
+          height: 50,
+          label: hasNext ? 'Continue →' : 'All Levels',
+          variant: 'primary',
+          fontSize: 17,
+          radius: 15,
           onClick: () =>
             hasNext
               ? context.stateManager.transitionTo('playing', {
@@ -275,15 +309,26 @@
               : context.stateManager.transitionTo('level-select'),
         }),
         new Horology.UIButton({
-          x: cx + 10,
-          y: cy + 52,
-          width: 165,
-          height: 52,
-          label: hasNext ? 'Level Select' : 'Title Menu',
+          x: cx - 64,
+          y: btnY,
+          width: 128,
+          height: 50,
+          label: 'Replay',
+          variant: 'lavender',
+          fontSize: 16.5,
+          radius: 15,
+          onClick: () => context.stateManager.transitionTo('playing', { level }),
+        }),
+        new Horology.UIButton({
+          x: cx + 76,
+          y: btnY,
+          width: 158,
+          height: 50,
+          label: 'Level Select',
           variant: 'cream',
-          fontSize: 18,
-          onClick: () =>
-            context.stateManager.transitionTo(hasNext ? 'level-select' : 'menu'),
+          fontSize: 16.5,
+          radius: 15,
+          onClick: () => context.stateManager.transitionTo('level-select'),
         }),
       ];
     }
@@ -293,6 +338,10 @@
      * @param {Object} context
      */
     update(dt, context) {
+      this.time += dt;
+      if (this.celebrationParticles) {
+        this.celebrationParticles.update(dt);
+      }
       super.update(dt, context);
       if (context.input.wasAnyKeyPressed(['Enter', 'Space'])) {
         if (this.payload.hasNext) {
@@ -304,6 +353,177 @@
           context.stateManager.transitionTo('level-select');
         }
       }
+    }
+
+    /**
+     * Renders celebratory backdrop sparkles, animated stars, score & lock metrics, and buttons.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} context
+     */
+    render(ctx, context) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect, drawSoftGlow } = Horology.Draw;
+      const cx = context.width * 0.5;
+      const cy = context.height * 0.5;
+      const data = this.payload || {};
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(252, 247, 238, 0.78)';
+      ctx.fillRect(0, 0, context.width, context.height);
+
+      if (this.celebrationParticles) {
+        this.celebrationParticles.render(ctx);
+      }
+
+      const cardW = 540;
+      const cardH = 414;
+      const cardX = cx - cardW * 0.5;
+      const cardY = cy - cardH * 0.5;
+
+      // Gentle entrance pop scale
+      const popT = Math.min(1, this.time / 0.28);
+      const scale = 0.92 + 0.08 * Math.sin(popT * Math.PI * 0.5);
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+
+      // Card shadow & body
+      traceRoundedRect(ctx, cardX + 3, cardY + 8, cardW, cardH, 28);
+      ctx.fillStyle = P.shadowSoft;
+      ctx.fill();
+
+      traceRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
+      ctx.fillStyle = P.ivory;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      // Header band
+      traceRoundedRect(ctx, cardX + 18, cardY + 18, cardW - 36, 14, 7);
+      ctx.fillStyle = P.mintGreen;
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 12.5px ${FONTS.mono}`;
+      ctx.fillText(this.eyebrow, cx, cardY + 54);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 34px ${FONTS.display}`;
+      ctx.fillText(this.title, cx, cardY + 94);
+
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.font = `600 15.5px ${FONTS.ui}`;
+      ctx.fillText(this.subtitle, cx, cardY + 130);
+
+      // Animated Earned Stars (1..3)
+      const starY = cardY + 184;
+      for (let i = 0; i < 3; i += 1) {
+        const sx = cx + (i - 1) * 66;
+        const earned = i < (data.stars || 1);
+        const appearDelay = 0.14 + i * 0.14;
+        const localT = Math.max(0, Math.min(1, (this.time - appearDelay) / 0.25));
+        const starScale = earned ? (0.4 + 0.6 * localT + Math.sin(localT * Math.PI) * 0.18) : 0.9;
+
+        if (earned && localT > 0.3) {
+          drawSoftGlow(ctx, sx, starY, 34, 'rgba(250, 234, 171, 0.55)');
+        }
+        this._drawStar(ctx, sx, starY, 22 * starScale, earned);
+      }
+
+      // Metric boxes: Score & Activated Locks
+      const boxY = cardY + 230;
+      const boxW = 224;
+      const boxH = 84;
+
+      // Score Box
+      traceRoundedRect(ctx, cx - boxW - 12, boxY, boxW, boxH, 16);
+      ctx.fillStyle = 'rgba(250, 234, 171, 0.38)';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = P.butterDeep;
+      ctx.stroke();
+
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText('FINAL SCORE', cx - boxW * 0.5 - 12, boxY + 20);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 26px ${FONTS.mono}`;
+      ctx.fillText(String(data.score || 0), cx - boxW * 0.5 - 12, boxY + 47);
+
+      ctx.fillStyle = data.flawlessBonus > 0 ? '#50826d' : P.warmInkSoft;
+      ctx.font = `600 11.5px ${FONTS.ui}`;
+      ctx.fillText(
+        data.flawlessBonus > 0
+          ? `Includes +${data.flawlessBonus} Flawless Bonus!`
+          : `Mistakes: ${data.mistakes || 0}`,
+        cx - boxW * 0.5 - 12,
+        boxY + 70
+      );
+
+      // Activated Locks Box
+      traceRoundedRect(ctx, cx + 12, boxY, boxW, boxH, 16);
+      ctx.fillStyle = 'rgba(191, 232, 213, 0.38)';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = P.mintDeep;
+      ctx.stroke();
+
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText('ACTIVATED LOCKS', cx + boxW * 0.5 + 12, boxY + 20);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 26px ${FONTS.mono}`;
+      ctx.fillText(
+        `${data.activatedLocks || 0} / ${data.totalLocks || 0}`,
+        cx + boxW * 0.5 + 12,
+        boxY + 47
+      );
+
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.font = `600 11.5px ${FONTS.ui}`;
+      ctx.fillText('All Pin-Locks Engaged', cx + boxW * 0.5 + 12, boxY + 70);
+
+      for (let i = 0; i < this.buttons.length; i += 1) {
+        this.buttons[i].render(ctx);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draws a 5-point pastel star emblem.
+     * @private
+     */
+    _drawStar(ctx, cx, cy, outerR, filled) {
+      const P = Horology.PALETTE;
+      const innerR = outerR * 0.48;
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const angle = -Math.PI * 0.5 + (i * Math.PI) / 5;
+        const px = cx + Math.cos(angle) * r;
+        const py = cy + Math.sin(angle) * r;
+        if (i === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.closePath();
+      ctx.fillStyle = filled ? P.butterYellow : P.creamWarm;
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = filled ? P.goldDark : P.softGold;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
