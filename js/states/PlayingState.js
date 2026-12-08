@@ -387,10 +387,10 @@
           cx,
           cy,
           baseAngle: Math.PI * 0.5,
-          span: 0.72,
-          coilLength: 0.42,
+          span: this.level >= 3 ? 0.62 : 0.72,
+          coilLength: 0.4,
           orbitRadius: 204,
-          cycleDuration: this.level === 2 ? 5.2 : 4.2,
+          cycleDuration: this.level === 2 ? 5.2 : 4.8,
           phaseOffset: 0,
         })
       );
@@ -402,27 +402,27 @@
           cx,
           cy,
           offsetX: 0,
-          offsetY: -124,
-          span: 78,
-          coilLength: 62,
-          cycleDuration: this.level === 2 ? 4.8 : 4.0,
+          offsetY: this.level >= 3 ? -140 : -124,
+          span: this.level >= 3 ? 68 : 78,
+          coilLength: 56,
+          cycleDuration: this.level === 2 ? 4.8 : 4.6,
           phaseOffset: 0.48,
         })
       );
 
-      // Level 3 adds a vertical sliding coil for extra spatial awareness
+      // Level 3 adds a vertical sliding coil along the left-outer corridor with generous room
       if (this.level >= 3) {
         this.mainsprings.push(
           new Horology.MainspringHazard({
             pathType: 'vertical',
             cx,
             cy,
-            offsetX: -116,
-            offsetY: 16,
-            span: 68,
-            coilLength: 56,
-            cycleDuration: 4.4,
-            phaseOffset: 0.22,
+            offsetX: -132,
+            offsetY: 0,
+            span: 52,
+            coilLength: 48,
+            cycleDuration: 5.0,
+            phaseOffset: 0.25,
           })
         );
       }
@@ -441,55 +441,87 @@
         return;
       }
 
-      // 1. Moving gear barrier with gravity bias along upper-left/right track
-      this.obstacles.push(
-        new Horology.MovingGearBarrier({
-          x1: cx - 108,
-          y1: cy + 52,
-          x2: cx + 108,
-          y2: cy + 52,
-          radius: 17,
-          speed: this.level === 2 ? 1.25 : 1.65,
-          phase: 0,
-        })
-      );
-
-      // 2. Rotating mechanical escapement arm on right quadrant
-      this.obstacles.push(
-        new Horology.RotatingMechanicalArm({
-          pivotX: cx + 92,
-          pivotY: cy - 36,
-          length: 52,
-          angularSpeed: this.level === 2 ? 1.25 : 1.75,
-          angle: -Math.PI * 0.5,
-        })
-      );
-
-      // 3. Gravity-responsive caution block sliding in left/center corridor
-      this.obstacles.push(
-        new Horology.GravityObstacleBlock({
-          x: cx - 96,
-          y: cy - 58,
-          minX: cx - 122,
-          maxX: cx - 70,
-          minY: cy - 78,
-          maxY: cy + 16,
-          radius: 13,
-        })
-      );
-
-      // Extra counter-rotating arm for Level 3
-      if (this.level >= 3) {
+      if (this.level === 2) {
         this.obstacles.push(
-          new Horology.RotatingMechanicalArm({
-            pivotX: cx - 92,
-            pivotY: cy - 36,
-            length: 48,
-            angularSpeed: -1.65,
-            angle: Math.PI * 0.5,
+          new Horology.MovingGearBarrier({
+            x1: cx - 108,
+            y1: cy + 52,
+            x2: cx + 108,
+            y2: cy + 52,
+            radius: 17,
+            speed: 1.25,
+            phase: 0,
           })
         );
+
+        this.obstacles.push(
+          new Horology.RotatingMechanicalArm({
+            pivotX: cx + 92,
+            pivotY: cy - 36,
+            length: 52,
+            angularSpeed: 1.25,
+            angle: -Math.PI * 0.5,
+          })
+        );
+
+        this.obstacles.push(
+          new Horology.GravityObstacleBlock({
+            x: cx - 96,
+            y: cy - 58,
+            minX: cx - 122,
+            maxX: cx - 70,
+            minY: cy - 78,
+            maxY: cy + 16,
+            radius: 13,
+          })
+        );
+        return;
       }
+
+      // Level 3: Twin moving gear barriers + twin counter-rotating arms + gravity block
+      this.obstacles.push(
+        new Horology.MovingGearBarrier({
+          x1: cx - 88,
+          y1: cy + 78,
+          x2: cx + 88,
+          y2: cy + 78,
+          radius: 16,
+          speed: 1.25,
+          phase: 0,
+        }),
+        new Horology.MovingGearBarrier({
+          x1: cx - 88,
+          y1: cy - 78,
+          x2: cx + 88,
+          y2: cy - 78,
+          radius: 16,
+          speed: 1.25,
+          phase: Math.PI,
+        }),
+        new Horology.RotatingMechanicalArm({
+          pivotX: cx + 98,
+          pivotY: cy,
+          length: 44,
+          angularSpeed: 1.18,
+          angle: -Math.PI * 0.5,
+        }),
+        new Horology.RotatingMechanicalArm({
+          pivotX: cx - 98,
+          pivotY: cy,
+          length: 44,
+          angularSpeed: -1.18,
+          angle: Math.PI * 0.5,
+        }),
+        new Horology.GravityObstacleBlock({
+          x: cx,
+          y: cy - 110,
+          minX: cx - 28,
+          maxX: cx + 28,
+          minY: cy - 130,
+          maxY: cy - 90,
+          radius: 12,
+        })
+      );
     }
 
     /**

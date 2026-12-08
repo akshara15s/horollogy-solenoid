@@ -68,6 +68,7 @@
       this.phase = options.phase || 0;
       this.spinAngle = 0;
       this.gravityBias = 0;
+      this.isWarning = false;
 
       const len = Math.hypot(x2 - x1, y2 - y1) || 1;
       this.dirX = (x2 - x1) / len;
@@ -76,6 +77,7 @@
 
     /**
      * Advances gear barrier position along its rail, shifting bias with gravity.
+     * Enters a brief warning cue just before reversing direction at rail ends.
      * @param {number} dt
      * @param {{ x: number, y: number }} gVec
      */
@@ -84,9 +86,11 @@
       this.spinAngle += dt * 4.8;
 
       const gravDot = gVec ? gVec.x * this.dirX + gVec.y * this.dirY : 0;
-      this.gravityBias += (gravDot * 0.24 - this.gravityBias) * Math.min(1, dt * 4);
+      this.gravityBias += (gravDot * 0.22 - this.gravityBias) * Math.min(1, dt * 4);
 
-      const t = Math.max(0.04, Math.min(0.96, 0.5 + Math.sin(this.phase) * 0.38 + this.gravityBias));
+      const wave = Math.sin(this.phase);
+      this.isWarning = Math.abs(wave) > 0.88;
+      const t = Math.max(0.05, Math.min(0.95, 0.5 + wave * 0.36 + this.gravityBias));
       this.x = this.x1 + (this.x2 - this.x1) * t;
       this.y = this.y1 + (this.y2 - this.y1) * t;
     }
@@ -131,11 +135,13 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Danger aura ring (distinguishes from decorative gears)
+      // Danger aura ring (pulses brightly during end-of-rail warning before reversal)
       ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(201, 111, 134, 0.65)';
-      ctx.lineWidth = 1.8;
+      ctx.arc(this.x, this.y, this.radius + (this.isWarning ? 7 : 5), 0, Math.PI * 2);
+      ctx.strokeStyle = this.isWarning
+        ? 'rgba(201, 111, 134, 0.95)'
+        : 'rgba(201, 111, 134, 0.65)';
+      ctx.lineWidth = this.isWarning ? 2.6 : 1.8;
       ctx.setLineDash([4, 3]);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -235,7 +241,7 @@
       const P = Horology.PALETTE;
       ctx.save();
 
-      // Dashed sweep warning arc
+      // Dashed sweep warning arc + leading ahead-of-arm telegraph wedge
       ctx.beginPath();
       ctx.arc(this.pivotX, this.pivotY, this.length, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(201, 111, 134, 0.28)';
@@ -243,6 +249,21 @@
       ctx.setLineDash([5, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      const leadDir = this.angularSpeed >= 0 ? 1 : -1;
+      ctx.beginPath();
+      ctx.arc(
+        this.pivotX,
+        this.pivotY,
+        this.length,
+        this.angle,
+        this.angle + leadDir * 0.65,
+        leadDir < 0
+      );
+      ctx.strokeStyle = 'rgba(229, 179, 78, 0.65)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
 
       // Mechanical arm shaft
       ctx.beginPath();
