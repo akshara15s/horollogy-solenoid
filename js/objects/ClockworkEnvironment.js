@@ -245,15 +245,18 @@
       drawDialTicks(ctx, cx, cy, r - 4, 60, 5, P.goldDark);
       this._renderDialNumerals(ctx, cx, cy, r - 17);
 
-      // Decorative watchmaker screws & ruby/mint jewel chatons
+      // Decorative watchmaker screws & glowing jewel chatons
       for (let i = 0; i < this.screws.length; i += 1) {
         const s = this.screws[i];
         this._drawScrew(ctx, s.x, s.y, s.r, s.angle, s.tint);
       }
       for (let i = 0; i < this.jewels.length; i += 1) {
         const j = this.jewels[i];
-        this._drawJewelChaton(ctx, j.x, j.y, j.r, j.color);
+        this._drawJewelChaton(ctx, j.x, j.y, j.r, j.color, i);
       }
+
+      // Gentle glowing central halo and animated watch hands behind solenoid core
+      this._renderAnimatedClockHands(ctx, cx, cy, r);
 
       ctx.restore();
     }
@@ -447,12 +450,17 @@
     }
 
     /**
-     * Draws a jewel bearing encased in a gold chaton ring.
+     * Draws a jewel bearing encased in a gold chaton ring with a gentle breathing glow.
      * @private
      */
-    _drawJewelChaton(ctx, x, y, r, jewelColor) {
+    _drawJewelChaton(ctx, x, y, r, jewelColor, phaseIndex = 0) {
       const P = Horology.PALETTE;
+      const { drawSoftGlow } = Horology.Draw;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.2 + phaseIndex * 1.1);
+
       ctx.save();
+      drawSoftGlow(ctx, x, y, r * (2.2 + pulse * 0.6), 'rgba(250, 234, 171, 0.35)');
+
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = P.goldLight;
@@ -469,6 +477,58 @@
       ctx.beginPath();
       ctx.arc(x - r * 0.16, y - r * 0.16, r * 0.18, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /**
+     * Draws animated watch hands and a subtle solenoid center glow inside the dial.
+     * @private
+     */
+    _renderAnimatedClockHands(ctx, cx, cy, r) {
+      const P = Horology.PALETTE;
+      const { drawSoftGlow } = Horology.Draw;
+
+      const glowPulse = 88 + Math.sin(this.time * 2.1) * 10;
+      drawSoftGlow(ctx, cx, cy, glowPulse, 'rgba(250, 234, 171, 0.34)');
+
+      const hourAngle = -Math.PI * 0.72 + this.time * 0.025;
+      const minuteAngle = -Math.PI * 0.25 + this.time * 0.11;
+      const secondAngle = -Math.PI * 0.5 + this.time * 0.9;
+
+      // Hour hand
+      this._drawClockHand(ctx, cx, cy, hourAngle, r * 0.44, 5.5, 'rgba(74, 63, 70, 0.38)');
+      // Minute hand
+      this._drawClockHand(ctx, cx, cy, minuteAngle, r * 0.68, 3.8, 'rgba(115, 101, 110, 0.42)');
+
+      // Delicate rose-gold sweeping second hand
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(secondAngle);
+      ctx.beginPath();
+      ctx.moveTo(-26, 0);
+      ctx.lineTo(r * 0.76, 0);
+      ctx.strokeStyle = 'rgba(226, 163, 178, 0.68)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * Draws an individual tapered watch hand.
+     * @private
+     */
+    _drawClockHand(ctx, cx, cy, angle, length, width, color) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-12, -width * 0.45);
+      ctx.lineTo(length, 0);
+      ctx.lineTo(-12, width * 0.45);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
     }

@@ -150,6 +150,23 @@
         ctx.globalAlpha = 0.55;
       }
 
+      // Outer pastel hover aura
+      if (this.hoverProgress > 0.02 && this.enabled) {
+        traceRoundedRect(
+          ctx,
+          x - 4 * this.hoverProgress,
+          y - 4 * this.hoverProgress,
+          w + 8 * this.hoverProgress,
+          h + 8 * this.hoverProgress,
+          this.radius + 3
+        );
+        ctx.strokeStyle = style.accent;
+        ctx.globalAlpha = 0.42 * this.hoverProgress;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
       // Base bevel / shadow plate
       traceRoundedRect(ctx, x, this.y + 5, w, h, this.radius);
       ctx.fillStyle = 'rgba(130, 102, 92, 0.16)';
@@ -163,6 +180,21 @@
       traceRoundedRect(ctx, x, y, w, h, this.radius);
       ctx.fillStyle = grad;
       ctx.fill();
+
+      // Specular sheen highlight on hover
+      if (this.hoverProgress > 0.02 && this.enabled) {
+        ctx.save();
+        traceRoundedRect(ctx, x, y, w, h, this.radius);
+        ctx.clip();
+        const sheenX = x + (this.hoverProgress * 1.15 - 0.15) * w;
+        const sheenGrad = ctx.createLinearGradient(sheenX - 28, y, sheenX + 28, y + h);
+        sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        sheenGrad.addColorStop(0.5, `rgba(255, 255, 255, ${0.28 * this.hoverProgress})`);
+        sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sheenGrad;
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      }
 
       // Subtle inner highlight rim
       traceRoundedRect(ctx, x + 2, y + 2, w - 4, h - 4, Math.max(4, this.radius - 2));

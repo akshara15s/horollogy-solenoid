@@ -17,6 +17,7 @@
       this.returnTo = 'menu';
       this.returnPayload = {};
       this.cornerGears = [];
+      this.particles = null;
       this.buttons = [];
       this.cards = [];
     }
@@ -31,6 +32,11 @@
       this.time = 0;
       this.returnTo = payload.returnTo || 'menu';
       this.returnPayload = payload.returnPayload || {};
+      this.particles = new Horology.AmbientParticles({
+        width: context.width,
+        height: context.height,
+        count: 18,
+      });
 
       this.cornerGears = [
         new Horology.Gear({
@@ -189,6 +195,9 @@
       for (let i = 0; i < this.cornerGears.length; i += 1) {
         this.cornerGears[i].update(dt, context);
       }
+      if (this.particles) {
+        this.particles.update(dt);
+      }
 
       for (let i = 0; i < this.buttons.length; i += 1) {
         this.buttons[i].update(dt, context);
@@ -216,10 +225,13 @@
       const { drawPastelBackdrop, traceRoundedRect } = Horology.Draw;
       const cx = context.width * 0.5;
 
-      drawPastelBackdrop(ctx, context.width, context.height);
+      drawPastelBackdrop(ctx, context.width, context.height, this.time);
 
       for (let i = 0; i < this.cornerGears.length; i += 1) {
         this.cornerGears[i].render(ctx);
+      }
+      if (this.particles) {
+        this.particles.render(ctx);
       }
 
       // Header Banner

@@ -25,6 +25,8 @@
       this.integrity = 3;
       this.gravityAngle = Math.PI * 0.5;
       this.clockwork = null;
+      this.particles = null;
+      this.bgGears = [];
       this.plungers = [];
       this.sequence = [];
       this.sequenceIndex = 0;
@@ -47,6 +49,7 @@
         return;
       }
 
+      const P = Horology.PALETTE;
       const cx = context.width * 0.5;
       const cy = context.height * 0.5 + 24;
 
@@ -68,6 +71,37 @@
         cy,
         radius: 262,
       });
+
+      this.particles = new Horology.AmbientParticles({
+        width: context.width,
+        height: context.height,
+        count: 26,
+      });
+
+      this.bgGears = [
+        new Horology.Gear({
+          x: 112,
+          y: 632,
+          radius: 76,
+          teeth: 16,
+          speed: 0.16,
+          fillColor: P.blushPink,
+          rimColor: P.blushDeep,
+          jewelColor: P.goldDark,
+          alpha: 0.28,
+        }),
+        new Horology.Gear({
+          x: context.width - 112,
+          y: 632,
+          radius: 76,
+          teeth: 16,
+          speed: -0.16,
+          fillColor: P.mintGreen,
+          rimColor: P.mintDeep,
+          jewelColor: P.lavenderDeep,
+          alpha: 0.28,
+        }),
+      ];
 
       // Build 3 magnetic plungers & corresponding pin-locks around the watch dial
       this.plungers = PLUNGER_COLORS.map((cfg, index) => {
@@ -185,6 +219,9 @@
         this.score += 100 * this.level;
         this.pulseActionTimer = this.pulseActionMax;
         plunger.locked = true;
+        if (this.particles) {
+          this.particles.emitBurst(plunger.x, plunger.y, plunger.fill, 14);
+        }
         this.statusToast = `Pin-lock ${this.sequenceIndex}/${this.sequence.length} engaged!`;
         this.toastTimer = 1.6;
 
@@ -272,6 +309,12 @@
       if (this.clockwork) {
         this.clockwork.update(dt, context);
       }
+      if (this.particles) {
+        this.particles.update(dt);
+      }
+      for (let i = 0; i < this.bgGears.length; i += 1) {
+        this.bgGears[i].update(dt, context);
+      }
 
       const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
 
@@ -323,7 +366,14 @@
       const cy = h * 0.5 + 24;
       const watchRadius = 262;
 
-      drawPastelBackdrop(ctx, w, h);
+      drawPastelBackdrop(ctx, w, h, this.time);
+
+      for (let i = 0; i < this.bgGears.length; i += 1) {
+        this.bgGears[i].render(ctx);
+      }
+      if (this.particles) {
+        this.particles.render(ctx);
+      }
 
       ctx.save();
       if (this.clockwork) {

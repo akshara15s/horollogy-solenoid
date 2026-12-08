@@ -138,6 +138,19 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
+      // Orbiting pastel jewel beads around transition ring
+      const beadColors = [P.mintGreen, P.blushPink, P.skyBlue, P.lavender];
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i / 4) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * ringRadius, Math.sin(a) * ringRadius, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = beadColors[i];
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = P.goldDark;
+        ctx.stroke();
+      }
+
       ctx.beginPath();
       ctx.arc(0, 0, 7, 0, Math.PI * 2);
       ctx.fillStyle = P.butterYellow;

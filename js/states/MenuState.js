@@ -183,7 +183,7 @@
       const P = Horology.PALETTE;
       const { drawPastelBackdrop } = Horology.Draw;
 
-      drawPastelBackdrop(ctx, context.width, context.height);
+      drawPastelBackdrop(ctx, context.width, context.height, this.time);
 
       // Ambient background gears
       for (let i = 0; i < this.ambientGears.length; i += 1) {

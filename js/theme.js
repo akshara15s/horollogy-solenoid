@@ -82,12 +82,14 @@
   }
 
   /**
-   * Draws a pastel watchmaker backdrop with subtle radial warmth and delicate blueprint arcs.
+   * Draws a pastel watchmaker backdrop with subtle breathing corner glows and
+   * slowly rotating horological calibration arcs.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} width
    * @param {number} height
+   * @param {number} [time=0]
    */
-  function drawPastelBackdrop(ctx, width, height) {
+  function drawPastelBackdrop(ctx, width, height, time = 0) {
     const bg = ctx.createRadialGradient(
       width * 0.5,
       height * 0.42,
@@ -103,23 +105,30 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle pastel corner glows
-    drawSoftGlow(ctx, width * 0.14, height * 0.2, 230, 'rgba(246, 202, 211, 0.24)');
-    drawSoftGlow(ctx, width * 0.86, height * 0.24, 240, 'rgba(195, 228, 247, 0.24)');
-    drawSoftGlow(ctx, width * 0.82, height * 0.82, 230, 'rgba(191, 232, 213, 0.24)');
-    drawSoftGlow(ctx, width * 0.18, height * 0.84, 220, 'rgba(214, 204, 242, 0.22)');
+    // Subtle breathing & gently drifting pastel corner glows
+    const driftX = Math.sin(time * 0.45) * 18;
+    const driftY = Math.cos(time * 0.38) * 14;
+    const pulse = 1 + Math.sin(time * 0.8) * 0.06;
 
-    // Faint horological calibration rings
+    drawSoftGlow(ctx, width * 0.14 + driftX, height * 0.2 + driftY, 235 * pulse, 'rgba(246, 202, 211, 0.26)');
+    drawSoftGlow(ctx, width * 0.86 - driftX, height * 0.24 + driftY, 245 * pulse, 'rgba(195, 228, 247, 0.26)');
+    drawSoftGlow(ctx, width * 0.82 + driftX, height * 0.82 - driftY, 235 * pulse, 'rgba(191, 232, 213, 0.26)');
+    drawSoftGlow(ctx, width * 0.18 - driftX, height * 0.84 - driftY, 225 * pulse, 'rgba(214, 204, 242, 0.24)');
+
+    // Faint rotating horological calibration rings
     ctx.save();
-    ctx.strokeStyle = 'rgba(217, 184, 114, 0.18)';
+    ctx.translate(width * 0.5, height * 0.5);
+    ctx.rotate(time * 0.03);
+    ctx.strokeStyle = 'rgba(217, 184, 114, 0.2)';
     ctx.lineWidth = 1.25;
     ctx.setLineDash([6, 10]);
     ctx.beginPath();
-    ctx.arc(width * 0.5, height * 0.5, 290, 0, Math.PI * 2);
+    ctx.arc(0, 0, 290, 0, Math.PI * 2);
     ctx.stroke();
 
+    ctx.rotate(-time * 0.055);
     ctx.beginPath();
-    ctx.arc(width * 0.5, height * 0.5, 420, 0, Math.PI * 2);
+    ctx.arc(0, 0, 420, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }

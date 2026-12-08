@@ -15,6 +15,7 @@
       this.time = 0;
       this.selectedIndex = 0;
       this.cornerGears = [];
+      this.particles = null;
       this.cardRects = [];
       this.cardButtons = [];
       this.backButton = null;
@@ -32,6 +33,11 @@
       const progression = Horology.Progression;
       this.time = 0;
       this.hoveredCardIndex = -1;
+      this.particles = new Horology.AmbientParticles({
+        width: context.width,
+        height: context.height,
+        count: 18,
+      });
 
       // Focus highest unlocked uncompleted level by default
       this.selectedIndex = 0;
@@ -154,6 +160,9 @@
       for (let i = 0; i < this.cornerGears.length; i += 1) {
         this.cornerGears[i].update(dt, context);
       }
+      if (this.particles) {
+        this.particles.update(dt);
+      }
 
       this.backButton.update(dt, context);
       this.guideButton.update(dt, context);
@@ -205,10 +214,13 @@
       const progression = Horology.Progression;
       const cx = context.width * 0.5;
 
-      drawPastelBackdrop(ctx, context.width, context.height);
+      drawPastelBackdrop(ctx, context.width, context.height, this.time);
 
       for (let i = 0; i < this.cornerGears.length; i += 1) {
         this.cornerGears[i].render(ctx);
+      }
+      if (this.particles) {
+        this.particles.render(ctx);
       }
 
       // Header & overall progress badge
