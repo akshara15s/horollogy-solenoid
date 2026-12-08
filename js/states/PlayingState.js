@@ -56,6 +56,7 @@
       this.sequence = [];
       this.sequenceIndex = 0;
       this.mainsprings = [];
+      this.obstacles = [];
       this.statusToast = '';
       this.toastTimer = 0;
       this.pulseActionMax = 6.0;
@@ -92,6 +93,7 @@
       this.gravityAngle = this.gravityEngine.visualAngle;
       this.pulseActionSerial = 0;
       this.mainsprings = [];
+      this.obstacles = [];
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
       this.pulseActionTimer = this.pulseActionMax;
       this.statusToast =
@@ -188,6 +190,7 @@
       this._generateSequence();
       this._buildPinLocks(cx, cy);
       this._buildMainsprings(cx, cy);
+      this._buildObstacles(cx, cy);
 
       if (this.levelConfig.tutorialEnabled) {
         this.tutorial = new Horology.TutorialGuide({
@@ -400,6 +403,70 @@
             coilLength: 56,
             cycleDuration: 4.4,
             phaseOffset: 0.22,
+          })
+        );
+      }
+    }
+
+    /**
+     * Builds dynamic hazardous obstacles (moving gear barriers, rotating arms,
+     * and gravity-responsive blocks) for Levels 2 and 3.
+     * @param {number} cx
+     * @param {number} cy
+     * @private
+     */
+    _buildObstacles(cx, cy) {
+      this.obstacles = [];
+      if (this.level < 2) {
+        return;
+      }
+
+      // 1. Moving gear barrier with gravity bias along upper-left/right track
+      this.obstacles.push(
+        new Horology.MovingGearBarrier({
+          x1: cx - 108,
+          y1: cy + 52,
+          x2: cx + 108,
+          y2: cy + 52,
+          radius: 17,
+          speed: this.level === 2 ? 1.25 : 1.65,
+          phase: 0,
+        })
+      );
+
+      // 2. Rotating mechanical escapement arm on right quadrant
+      this.obstacles.push(
+        new Horology.RotatingMechanicalArm({
+          pivotX: cx + 92,
+          pivotY: cy - 36,
+          length: 52,
+          angularSpeed: this.level === 2 ? 1.25 : 1.75,
+          angle: -Math.PI * 0.5,
+        })
+      );
+
+      // 3. Gravity-responsive caution block sliding in left/center corridor
+      this.obstacles.push(
+        new Horology.GravityObstacleBlock({
+          x: cx - 96,
+          y: cy - 58,
+          minX: cx - 122,
+          maxX: cx - 70,
+          minY: cy - 78,
+          maxY: cy + 16,
+          radius: 13,
+        })
+      );
+
+      // Extra counter-rotating arm for Level 3
+      if (this.level >= 3) {
+        this.obstacles.push(
+          new Horology.RotatingMechanicalArm({
+            pivotX: cx - 92,
+            pivotY: cy - 36,
+            length: 48,
+            angularSpeed: -1.65,
+            angle: Math.PI * 0.5,
           })
         );
       }
@@ -675,6 +742,22 @@
       // Update PlayerBot movement & run 4-direction GravityPhysics for player + movable counterweights
       const gDir = this.gravityEngine.getDirection();
       const gVec = this.gravityEngine.getVector();
+
+      // Update dynamic mechanical obstacles (gear barriers, rotating arms, gravity blocks)
+      for (let i = 0; i < this.obstacles.length; i += 1) {
+        const obs = this.obstacles[i];
+        obs.update(dt, gVec);
+        if (this.player && obs.intersectsCircle(this.player.x, this.player.y, this.player.radius - 2)) {
+          this._handleHazardContact(
+            context,
+            'Struck by mechanical obstacle! Brief shield active.',
+            { x: this.player.x, y: this.player.y }
+          );
+          if (this.integrity <= 0) {
+            return;
+          }
+        }
+      }
       if (this.chamberPlatforms) {
         this.chamberPlatforms.clearSupportFlags();
       }
@@ -850,6 +933,11 @@
       // Solid platforms and movable balance counterweights
       if (this.chamberPlatforms) {
         this.chamberPlatforms.render(ctx);
+      }
+
+      // Dynamic hazardous obstacles (gear barriers, rotating arms, gravity blocks)
+      for (let i = 0; i < this.obstacles.length; i += 1) {
+        this.obstacles[i].render(ctx);
       }
 
       // Central gravity compass & solenoid core
