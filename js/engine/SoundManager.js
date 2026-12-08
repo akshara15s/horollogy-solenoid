@@ -300,7 +300,7 @@
      * @param {number} [index=0]
      */
     playMagneticPulse(index = 0) {
-      const base = 220 + (index % 3) * 45;
+      const base = 220 + (index % 4) * 40;
       this._tone(base, 0.11, 'triangle', 0.065, 0, base * 1.45);
       this._tone(base * 2, 0.08, 'sine', 0.04, 0.02);
     }
@@ -310,7 +310,7 @@
      * @param {number} index
      */
     playPinLock(index) {
-      const notes = [523.25, 659.25, 783.99];
+      const notes = [523.25, 659.25, 783.99, 987.77];
       const f = notes[index % notes.length];
       this._tone(f, 0.16, 'sine', 0.09);
       this._tone(f * 1.5, 0.18, 'triangle', 0.045, 0.05);

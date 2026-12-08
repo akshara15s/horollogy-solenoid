@@ -334,6 +334,38 @@
         ctx.stroke();
       });
 
+      // Elaborate filigree escapement ring & jewel studs for Level 3 Grand Escapement
+      if (this.level >= 3) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 148, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(201, 130, 147, 0.35)';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 196, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(179, 141, 70, 0.32)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let k = 0; k < 8; k += 1) {
+          const a = (k / 8) * Math.PI * 2;
+          const jx = cx + Math.cos(a) * 148;
+          const jy = cy + Math.sin(a) * 148;
+          ctx.beginPath();
+          ctx.arc(jx, jy, 4, 0, Math.PI * 2);
+          ctx.fillStyle = k % 2 === 0 ? P.butterYellow : P.lavender;
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = P.goldDark;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Sub-dial circular recessed plates
       const subDials = [
         { x: cx - 108, y: cy + 78, r: 54, fill: 'rgba(195, 228, 247, 0.24)' },

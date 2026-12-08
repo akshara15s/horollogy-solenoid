@@ -12,6 +12,7 @@
     { name: 'Blush', fill: '#f6cad3', border: '#c98293', key: 'Digit1', keyLabel: '1' },
     { name: 'Mint', fill: '#bfe8d5', border: '#6ea88f', key: 'Digit2', keyLabel: '2' },
     { name: 'Sky', fill: '#c3e4f7', border: '#6fa4c7', key: 'Digit3', keyLabel: '3' },
+    { name: 'Lavender', fill: '#d6ccf2', border: '#9384bd', key: 'Digit4', keyLabel: '4' },
   ];
 
   /**
@@ -169,7 +170,8 @@
         }),
       ];
 
-      // Build MagneticPlunger nodes based on level config (2 opposite nodes for Level 1, 3 for Levels 2-3)
+      // Build MagneticPlunger nodes based on level config:
+      // 2 opposite nodes (Level 1), 3 radial nodes (Level 2), 4 diagonal nodes (Level 3)
       const plungerCount = this.levelConfig.plungerCount || 3;
       this.sequenceEngine = new Horology.SequenceEngine({
         nodeCount: plungerCount,
@@ -180,12 +182,14 @@
       this.plungers = [];
       for (let index = 0; index < plungerCount; index += 1) {
         const cfg = PLUNGER_COLORS[index];
-        const angle =
-          plungerCount === 2
-            ? index === 0
-              ? Math.PI
-              : 0
-            : -Math.PI * 0.5 + ((index - 1) * Math.PI * 2) / 3;
+        let angle;
+        if (plungerCount === 2) {
+          angle = index === 0 ? Math.PI : 0;
+        } else if (plungerCount === 4) {
+          angle = -Math.PI * 0.75 + index * (Math.PI * 0.5);
+        } else {
+          angle = -Math.PI * 0.5 + ((index - 1) * Math.PI * 2) / 3;
+        }
         this.plungers.push(
           new Horology.MagneticPlunger({
             index,
@@ -198,7 +202,7 @@
             cy,
             angle,
             orbitRadius: 172,
-            hitRadius: 46,
+            hitRadius: 44,
           })
         );
       }
