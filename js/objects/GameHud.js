@@ -1,0 +1,596 @@
+/**
+ * @fileoverview Complete gameplay HUD displaying level info, score, pin-lock counts,
+ * sequence progress, lives, gravity direction, pulse countdown, and controls.
+ */
+(function (global) {
+  'use strict';
+
+  const Horology = (global.Horology = global.Horology || {});
+
+  /**
+   * Formats a gravity angle in radians into a friendly compass label & degree readout.
+   * @param {number} angleRad
+   * @returns {{ label: string, degrees: number }}
+   */
+  function describeGravity(angleRad) {
+    let deg = Math.round((angleRad * 180) / Math.PI) % 360;
+    if (deg < 0) {
+      deg += 360;
+    }
+
+    let label = 'Down';
+    if (deg >= 337 || deg < 23) {
+      label = 'East';
+    } else if (deg < 68) {
+      label = 'South-East';
+    } else if (deg < 113) {
+      label = 'Down';
+    } else if (deg < 158) {
+      label = 'South-West';
+    } else if (deg < 203) {
+      label = 'West';
+    } else if (deg < 248) {
+      label = 'North-West';
+    } else if (deg < 293) {
+      label = 'Up';
+    } else {
+      label = 'North-East';
+    }
+
+    return { label, degrees: deg };
+  }
+
+  /**
+   * Reusable gameplay HUD panel and controls suite.
+   */
+  class GameHud {
+    /**
+     * @param {Object} callbacks
+     * @param {Function} callbacks.onLevels
+     * @param {Function} callbacks.onGuide
+     * @param {Function} callbacks.onPause
+     * @param {Function} callbacks.onRestart
+     * @param {Function} callbacks.onToggleSound
+     */
+    constructor(callbacks = {}) {
+      this.callbacks = callbacks;
+      this.buttons = [];
+      this.soundButton = null;
+      this._buildButtons();
+    }
+
+    /**
+     * Creates top navigation and control buttons (Pause, Restart, Sound, Levels, Guide).
+     * @private
+     */
+    _buildButtons() {
+      this.levelsButton = new Horology.UIButton({
+        x: 22,
+        y: 20,
+        width: 112,
+        height: 44,
+        label: '← Levels',
+        variant: 'lavender',
+        fontSize: 15,
+        radius: 14,
+        onClick: () => this.callbacks.onLevels && this.callbacks.onLevels(),
+      });
+
+      this.guideButton = new Horology.UIButton({
+        x: 142,
+        y: 20,
+        width: 102,
+        height: 44,
+        label: '? Guide',
+        variant: 'cream',
+        fontSize: 15,
+        radius: 14,
+        onClick: () => this.callbacks.onGuide && this.callbacks.onGuide(),
+      });
+
+      this.soundButton = new Horology.UIButton({
+        x: 988,
+        y: 20,
+        width: 96,
+        height: 44,
+        label: Horology.Sound && Horology.Sound.isMuted() ? 'Sound Off' : 'Sound On',
+        variant: Horology.Sound && Horology.Sound.isMuted() ? 'cream' : 'mint',
+        fontSize: 13.5,
+        radius: 14,
+        onClick: () => {
+          if (this.callbacks.onToggleSound) {
+            this.callbacks.onToggleSound();
+          }
+          this.syncSoundButton();
+        },
+      });
+
+      this.restartButton = new Horology.UIButton({
+        x: 1092,
+        y: 20,
+        width: 82,
+        height: 44,
+        label: 'Restart',
+        variant: 'blush',
+        fontSize: 14,
+        radius: 14,
+        onClick: () => this.callbacks.onRestart && this.callbacks.onRestart(),
+      });
+
+      this.pauseButton = new Horology.UIButton({
+        x: 1182,
+        y: 20,
+        width: 76,
+        height: 44,
+        label: 'Pause',
+        variant: 'cream',
+        fontSize: 14,
+        radius: 14,
+        onClick: () => this.callbacks.onPause && this.callbacks.onPause(),
+      });
+
+      this.buttons = [
+        this.levelsButton,
+        this.guideButton,
+        this.soundButton,
+        this.restartButton,
+        this.pauseButton,
+      ];
+    }
+
+    /**
+     * Syncs the sound button label and variant with SoundManager.
+     */
+    syncSoundButton() {
+      if (!this.soundButton || !Horology.Sound) {
+        return;
+      }
+      const muted = Horology.Sound.isMuted();
+      this.soundButton.label = muted ? 'Sound Off' : 'Sound On';
+      this.soundButton.variant = muted ? 'cream' : 'mint';
+    }
+
+    /**
+     * Updates HUD button hover and click states.
+     * @param {number} dt
+     * @param {Object} context
+     */
+    update(dt, context) {
+      this.syncSoundButton();
+      for (let i = 0; i < this.buttons.length; i += 1) {
+        this.buttons[i].update(dt, context);
+      }
+    }
+
+    /**
+     * Renders the top HUD bar, left telemetry wing, right telemetry wing, and status toast.
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} context
+     * @param {Object} state Live gameplay telemetry snapshot from PlayingState.
+     */
+    render(ctx, context, state) {
+      this._renderTopBar(ctx, context, state);
+      this._renderLeftWing(ctx, state);
+      this._renderRightWing(ctx, state);
+      this._renderToast(ctx, context, state);
+
+      for (let i = 0; i < this.buttons.length; i += 1) {
+        this.buttons[i].render(ctx);
+      }
+    }
+
+    /**
+     * Renders top caliber bar: Level + Name, Score, Sequence Progress, and Lives.
+     * @private
+     */
+    _renderTopBar(ctx, context, state) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+
+      const barX = 258;
+      const barW = 716;
+      const barY = 14;
+      const barH = 58;
+
+      ctx.save();
+      traceRoundedRect(ctx, barX + 2, barY + 4, barW, barH, 18);
+      ctx.fillStyle = P.shadowSoft;
+      ctx.fill();
+
+      traceRoundedRect(ctx, barX, barY, barW, barH, 18);
+      ctx.fillStyle = P.whiteGlass;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      // Level & Level Name
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText(`LEVEL ${state.level}`, barX + 18, barY + 18);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 15px ${FONTS.display}`;
+      ctx.fillText(state.levelName, barX + 18, barY + 39);
+
+      // Divider 1
+      this._drawDivider(ctx, barX + 216, barY + 12, barH - 24);
+
+      // Score
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText('SCORE', barX + 232, barY + 18);
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 18px ${FONTS.mono}`;
+      ctx.fillText(String(state.score), barX + 232, barY + 39);
+
+      // Divider 2
+      this._drawDivider(ctx, barX + 324, barY + 12, barH - 24);
+
+      // Sequence Progress Pips
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText(
+        `SEQUENCE (${state.activatedCount}/${state.totalCount})`,
+        barX + 340,
+        barY + 18
+      );
+
+      const pipStartX = barX + 348;
+      for (let i = 0; i < state.sequence.length; i += 1) {
+        const cfg = state.plungerColors[state.sequence[i]];
+        const pipX = pipStartX + i * 26;
+        const done = i < state.sequenceIndex;
+        const active = i === state.sequenceIndex;
+
+        ctx.beginPath();
+        ctx.arc(pipX, barY + 40, active ? 9.5 : 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = done ? P.goldLight : cfg.fill;
+        ctx.fill();
+        ctx.lineWidth = active ? 2.4 : 1.4;
+        ctx.strokeStyle = active ? P.warmInk : cfg.border;
+        ctx.stroke();
+      }
+
+      // Divider 3
+      this._drawDivider(ctx, barX + 544, barY + 12, barH - 24);
+
+      // Remaining Lives (Jewel Hearts)
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `700 11px ${FONTS.mono}`;
+      ctx.fillText(`LIVES (${state.lives}/3)`, barX + 560, barY + 18);
+
+      for (let i = 0; i < 3; i += 1) {
+        const lx = barX + 572 + i * 26;
+        const alive = i < state.lives;
+        this._drawJewelHeart(ctx, lx, barY + 40, alive ? P.blushDeep : P.creamDeep, alive);
+      }
+
+      // Subtle center mark anchor (unused var guard)
+      void cx;
+      ctx.restore();
+    }
+
+    /**
+     * Renders left wing cards: Pin-Lock Counters & Pulse-Action Countdown.
+     * @private
+     */
+    _renderLeftWing(ctx, state) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+
+      const x = 24;
+      const w = 286;
+
+      // Card 1: Pin-Lock Status
+      this._renderWingCard(ctx, x, 134, w, 206, 'PIN-LOCK STATUS', P.mintGreen, P.mintDeep);
+
+      // Two metric boxes: Activated vs Remaining
+      const boxW = 118;
+      const boxH = 84;
+      const boxY = 194;
+
+      // Activated Box
+      traceRoundedRect(ctx, x + 18, boxY, boxW, boxH, 14);
+      ctx.fillStyle = 'rgba(191, 232, 213, 0.42)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.mintDeep;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 30px ${FONTS.mono}`;
+      ctx.fillText(String(state.activatedCount), x + 18 + boxW * 0.5, boxY + 34);
+      ctx.font = `700 11px ${FONTS.ui}`;
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.fillText('ACTIVATED', x + 18 + boxW * 0.5, boxY + 64);
+
+      // Remaining Box
+      traceRoundedRect(ctx, x + 150, boxY, boxW, boxH, 14);
+      ctx.fillStyle = 'rgba(250, 234, 171, 0.42)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.butterDeep;
+      ctx.stroke();
+
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 30px ${FONTS.mono}`;
+      ctx.fillText(String(state.remainingCount), x + 150 + boxW * 0.5, boxY + 34);
+      ctx.font = `700 11px ${FONTS.ui}`;
+      ctx.fillStyle = P.warmInkSoft;
+      ctx.fillText('REMAINING', x + 150 + boxW * 0.5, boxY + 64);
+
+      // Pin-lock completion bar
+      const ratio = state.totalCount > 0 ? state.activatedCount / state.totalCount : 0;
+      this._renderProgressBar(
+        ctx,
+        x + 18,
+        296,
+        w - 36,
+        14,
+        ratio,
+        P.mintDeep,
+        `${Math.round(ratio * 100)}% Attuned`
+      );
+
+      // Card 2: Pulse-Action Countdown
+      this._renderWingCard(ctx, x, 366, w, 178, 'PULSE COUNTDOWN', P.butterYellow, P.butterDeep);
+
+      const maxT = Math.max(0.1, state.pulseMaxTime);
+      const timeRatio = Math.max(0, Math.min(1, state.pulseTimer / maxT));
+      const urgent = state.pulseTimer <= 1.8;
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = urgent ? '#b4536b' : P.warmInk;
+      ctx.font = `700 34px ${FONTS.mono}`;
+      ctx.fillText(`${state.pulseTimer.toFixed(1)}s`, x + w * 0.5, 450);
+
+      const barColor = urgent ? P.blushDeep : timeRatio < 0.55 ? P.butterDeep : P.mintDeep;
+      this._renderProgressBar(
+        ctx,
+        x + 20,
+        494,
+        w - 40,
+        16,
+        timeRatio,
+        barColor,
+        urgent ? 'Pulse now!' : 'Time before tension slip'
+      );
+    }
+
+    /**
+     * Renders right wing cards: Gravity Direction & Next Sequence Target.
+     * @private
+     */
+    _renderRightWing(ctx, state) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+
+      const x = 970;
+      const w = 286;
+
+      // Card 1: Gravity Direction Compass
+      this._renderWingCard(ctx, x, 134, w, 224, 'GRAVITY DIRECTION', P.lavender, P.lavenderDeep);
+
+      const cx = x + w * 0.5;
+      const cy = 248;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+      ctx.fillStyle = P.ivory;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = P.lavenderDeep;
+      ctx.stroke();
+
+      // Compass ticks
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 38, cy + Math.sin(a) * 38);
+        ctx.lineTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+        ctx.strokeStyle = P.softGold;
+        ctx.lineWidth = i % 2 === 0 ? 2 : 1.2;
+        ctx.stroke();
+      }
+
+      const gx = Math.cos(state.gravityAngle);
+      const gy = Math.sin(state.gravityAngle);
+      ctx.beginPath();
+      ctx.moveTo(cx - gx * 14, cy - gy * 14);
+      ctx.lineTo(cx + gx * 32, cy + gy * 32);
+      ctx.strokeStyle = P.lavenderDeep;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + gx * 32, cy + gy * 32, 6, 0, Math.PI * 2);
+      ctx.fillStyle = P.butterDeep;
+      ctx.fill();
+
+      const gravInfo = describeGravity(state.gravityAngle);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 16px ${FONTS.ui}`;
+      ctx.fillText(`${gravInfo.label} (${gravInfo.degrees}°)`, cx, 324);
+      ctx.restore();
+
+      // Card 2: Next Target & Shortcuts
+      this._renderWingCard(ctx, x, 382, w, 162, 'NEXT PULSE TARGET', P.skyBlue, P.skyDeep);
+
+      const nextCfg = state.plungerColors[state.expectedPlungerIndex];
+      if (nextCfg) {
+        traceRoundedRect(ctx, x + 22, 444, w - 44, 48, 14);
+        ctx.fillStyle = nextCfg.fill;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = nextCfg.border;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = P.warmInk;
+        ctx.font = `700 16px ${FONTS.ui}`;
+        ctx.fillText(`Key [${nextCfg.keyLabel}] • ${nextCfg.name} Plunger`, cx, 468);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInkMuted;
+      ctx.font = `600 11.5px ${FONTS.mono}`;
+      ctx.fillText('P: PAUSE  •  R: RESTART  •  M: MUTE', cx, 518);
+    }
+
+    /**
+     * Renders bottom status toast message.
+     * @private
+     */
+    _renderToast(ctx, context, state) {
+      if (!state.statusToast || state.toastTimer <= 0) {
+        return;
+      }
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+
+      ctx.save();
+      traceRoundedRect(ctx, cx - 280, context.height - 50, 560, 34, 14);
+      ctx.fillStyle = P.whiteGlass;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `600 13.5px ${FONTS.ui}`;
+      ctx.fillText(state.statusToast, cx, context.height - 33);
+      ctx.restore();
+    }
+
+    /**
+     * Draws a pastel telemetry card container with colored header band.
+     * @private
+     */
+    _renderWingCard(ctx, x, y, w, h, title, accent, accentBorder) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+
+      ctx.save();
+      traceRoundedRect(ctx, x + 2, y + 5, w, h, 20);
+      ctx.fillStyle = P.shadowSoft;
+      ctx.fill();
+
+      traceRoundedRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = P.whiteGlass;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      traceRoundedRect(ctx, x + 12, y + 12, w - 24, 30, 11);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = accentBorder;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = P.warmInk;
+      ctx.font = `700 11.5px ${FONTS.mono}`;
+      ctx.fillText(title, x + w * 0.5, y + 27);
+      ctx.restore();
+    }
+
+    /**
+     * Draws a rounded progress bar with an optional centered caption below.
+     * @private
+     */
+    _renderProgressBar(ctx, x, y, w, h, ratio, fillColor, caption) {
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const clamped = Math.max(0, Math.min(1, ratio));
+
+      ctx.save();
+      traceRoundedRect(ctx, x, y, w, h, h * 0.5);
+      ctx.fillStyle = P.creamWarm;
+      ctx.fill();
+      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = P.softGold;
+      ctx.stroke();
+
+      if (clamped > 0.02) {
+        traceRoundedRect(ctx, x + 2, y + 2, Math.max(h - 4, (w - 4) * clamped), h - 4, (h - 4) * 0.5);
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+      }
+
+      if (caption) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = P.warmInkSoft;
+        ctx.font = `600 11.5px ${FONTS.ui}`;
+        ctx.fillText(caption, x + w * 0.5, y + h + 13);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Draws a subtle vertical hairline divider inside the top HUD bar.
+     * @private
+     */
+    _drawDivider(ctx, x, y, height) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + height);
+      ctx.strokeStyle = 'rgba(217, 184, 114, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /**
+     * Draws a small faceted heart-shaped jewel for remaining lives.
+     * @private
+     */
+    _drawJewelHeart(ctx, x, y, fill, active) {
+      const P = Horology.PALETTE;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.bezierCurveTo(-10, 0, -10, -8, -4, -8);
+      ctx.bezierCurveTo(-1, -8, 0, -5, 0, -4);
+      ctx.bezierCurveTo(0, -5, 1, -8, 4, -8);
+      ctx.bezierCurveTo(10, -8, 10, 0, 0, 7);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = active ? P.goldDark : P.softGold;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  Horology.GameHud = GameHud;
+})(window);

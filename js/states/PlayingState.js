@@ -32,9 +32,9 @@
       this.coilWave = 0;
       this.statusToast = '';
       this.toastTimer = 0;
-      this.pauseButton = null;
-      this.menuButton = null;
-      this.guideButton = null;
+      this.pulseActionMax = 6.0;
+      this.pulseActionTimer = 6.0;
+      this.hud = null;
     }
 
     /**
@@ -49,7 +49,7 @@
 
       const P = Horology.PALETTE;
       const cx = context.width * 0.5;
-      const cy = context.height * 0.5 + 18;
+      const cy = context.height * 0.5 + 24;
 
       this.level = payload.level || 1;
       this.levelConfig = Horology.getLevelConfig(this.level);
@@ -59,6 +59,8 @@
       this.gravityAngle = Math.PI * 0.5;
       this.coilAngle = -Math.PI * 0.35;
       this.coilWave = 0;
+      this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
+      this.pulseActionTimer = this.pulseActionMax;
       this.statusToast = `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
       this.toastTimer = 4.0;
 
@@ -117,48 +119,38 @@
 
       this._generateSequence();
 
-      this.pauseButton = new Horology.UIButton({
-        x: context.width - 148,
-        y: 22,
-        width: 122,
-        height: 44,
-        label: 'Pause',
-        variant: 'cream',
-        fontSize: 16,
-        radius: 14,
-        onClick: () => {
-          context.stateManager.change('paused');
-        },
-      });
-
-      this.menuButton = new Horology.UIButton({
-        x: 26,
-        y: 22,
-        width: 124,
-        height: 44,
-        label: '← Levels',
-        variant: 'lavender',
-        fontSize: 16,
-        radius: 14,
-        onClick: () => {
+      this.hud = new Horology.GameHud({
+        onLevels: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
           context.stateManager.transitionTo('level-select');
         },
-      });
-
-      this.guideButton = new Horology.UIButton({
-        x: 160,
-        y: 22,
-        width: 112,
-        height: 44,
-        label: '? Guide',
-        variant: 'cream',
-        fontSize: 15,
-        radius: 14,
-        onClick: () => {
+        onGuide: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
           context.stateManager.transitionTo('instructions', {
             returnTo: 'playing',
             returnPayload: { resume: true },
           });
+        },
+        onPause: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
+          context.stateManager.change('paused');
+        },
+        onRestart: () => {
+          if (Horology.Sound) {
+            Horology.Sound.playClick();
+          }
+          context.stateManager.transitionTo('playing', { level: this.level });
+        },
+        onToggleSound: () => {
+          if (Horology.Sound) {
+            Horology.Sound.toggleMute();
+          }
         },
       });
     }
@@ -200,6 +192,10 @@
 
       if (angleDiff < 0.34) {
         this.integrity -= 1;
+        this.pulseActionTimer = this.pulseActionMax;
+        if (Horology.Sound) {
+          Horology.Sound.playHazard();
+        }
         this.statusToast = 'Mainspring coil slipped against the plunger!';
         this.toastTimer = 2.4;
         if (this.integrity <= 0) {
@@ -215,20 +211,30 @@
       if (index === expected) {
         this.sequenceIndex += 1;
         this.score += 100 * this.level;
+        this.pulseActionTimer = this.pulseActionMax;
         plunger.locked = true;
         this.statusToast = `Pin-lock ${this.sequenceIndex}/${this.sequence.length} engaged!`;
         this.toastTimer = 1.6;
 
         if (this.sequenceIndex >= this.sequence.length) {
+          if (Horology.Sound) {
+            Horology.Sound.playComplete();
+          }
           Horology.Progression.markCompleted(this.level, this.score);
           context.stateManager.change('level-complete', {
             level: this.level,
             score: this.score,
           });
+        } else if (Horology.Sound) {
+          Horology.Sound.playPinLock(index);
         }
       } else {
         this.sequenceIndex = 0;
         this.integrity -= 1;
+        this.pulseActionTimer = this.pulseActionMax;
+        if (Horology.Sound) {
+          Horology.Sound.playHazard();
+        }
         this.statusToast = 'Wrong pulse order! Sequence reset.';
         this.toastTimer = 2.0;
         for (let i = 0; i < this.plungers.length; i += 1) {
@@ -260,10 +266,36 @@
         context.stateManager.change('paused');
         return;
       }
+      if (input.wasKeyPressed('KeyR')) {
+        context.stateManager.transitionTo('playing', { level: this.level });
+        return;
+      }
+      if (input.wasKeyPressed('KeyM') && Horology.Sound) {
+        Horology.Sound.toggleMute();
+      }
 
-      this.pauseButton.update(dt, context);
-      this.menuButton.update(dt, context);
-      this.guideButton.update(dt, context);
+      if (this.hud) {
+        this.hud.update(dt, context);
+      }
+
+      // Tick live pulse-action countdown
+      this.pulseActionTimer -= dt;
+      if (this.pulseActionTimer <= 0) {
+        this.pulseActionTimer = this.pulseActionMax;
+        this.integrity -= 1;
+        if (Horology.Sound) {
+          Horology.Sound.playHazard();
+        }
+        this.statusToast = 'Pulse window expired! Tension slipped.';
+        this.toastTimer = 2.2;
+        if (this.integrity <= 0) {
+          context.stateManager.change('game-over', {
+            level: this.level,
+            score: this.score,
+          });
+          return;
+        }
+      }
 
       for (let i = 0; i < this.chamberGears.length; i += 1) {
         this.chamberGears[i].update(dt, context);
@@ -312,14 +344,12 @@
      */
     render(ctx, context) {
       const P = Horology.PALETTE;
-      const FONTS = Horology.FONTS;
-      const { drawPastelBackdrop, createGoldGradient, drawDialTicks, traceRoundedRect } =
-        Horology.Draw;
+      const { drawPastelBackdrop, createGoldGradient, drawDialTicks } = Horology.Draw;
 
       const w = context.width;
       const h = context.height;
       const cx = w * 0.5;
-      const cy = h * 0.5 + 18;
+      const cy = h * 0.5 + 24;
       const watchRadius = 262;
 
       drawPastelBackdrop(ctx, w, h);
@@ -375,11 +405,28 @@
 
       ctx.restore();
 
-      // Top HUD Bar
-      this._renderHud(ctx, context, traceRoundedRect, P, FONTS);
-      this.menuButton.render(ctx);
-      this.guideButton.render(ctx);
-      this.pauseButton.render(ctx);
+      // Complete Game HUD
+      if (this.hud) {
+        const cfg = this.levelConfig || Horology.getLevelConfig(this.level);
+        this.hud.render(ctx, context, {
+          level: this.level,
+          levelName: cfg.name,
+          score: this.score,
+          activatedCount: this.sequenceIndex,
+          remainingCount: Math.max(0, this.sequence.length - this.sequenceIndex),
+          totalCount: this.sequence.length,
+          sequence: this.sequence,
+          sequenceIndex: this.sequenceIndex,
+          expectedPlungerIndex: this.sequence[this.sequenceIndex] || 0,
+          plungerColors: PLUNGER_COLORS,
+          lives: this.integrity,
+          gravityAngle: this.gravityAngle,
+          pulseTimer: this.pulseActionTimer,
+          pulseMaxTime: this.pulseActionMax,
+          statusToast: this.statusToast,
+          toastTimer: this.toastTimer,
+        });
+      }
     }
 
     /**
@@ -532,76 +579,6 @@
       ctx.fillText(plunger.label, px, py + 13);
 
       ctx.restore();
-    }
-
-    /**
-     * Draws the top caliber HUD: level, score, pulse sequence pips, integrity jewels.
-     * @private
-     */
-    _renderHud(ctx, context, traceRoundedRect, P, FONTS) {
-      const cx = context.width * 0.5;
-
-      // Center HUD pill
-      traceRoundedRect(ctx, cx - 290, 16, 580, 56, 18);
-      ctx.fillStyle = P.whiteGlass;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = P.softGold;
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = P.warmInk;
-      ctx.font = `700 16px ${FONTS.ui}`;
-      ctx.fillText(`Caliber ${this.level}`, cx - 268, 44);
-
-      ctx.fillStyle = P.warmInkSoft;
-      ctx.font = `600 15px ${FONTS.mono}`;
-      ctx.fillText(`Score ${this.score}`, cx - 165, 44);
-
-      // Sequence pips
-      const startX = cx - 25;
-      for (let i = 0; i < this.sequence.length; i += 1) {
-        const cfg = PLUNGER_COLORS[this.sequence[i]];
-        const pipX = startX + i * 28;
-        const done = i < this.sequenceIndex;
-        const active = i === this.sequenceIndex;
-
-        ctx.beginPath();
-        ctx.arc(pipX, 44, active ? 10 : 8, 0, Math.PI * 2);
-        ctx.fillStyle = done ? P.goldLight : cfg.fill;
-        ctx.fill();
-        ctx.lineWidth = active ? 2.5 : 1.5;
-        ctx.strokeStyle = active ? P.warmInk : cfg.border;
-        ctx.stroke();
-      }
-
-      // Integrity jewel indicators
-      for (let i = 0; i < 3; i += 1) {
-        const jx = cx + 210 + i * 24;
-        ctx.beginPath();
-        ctx.arc(jx, 44, 8, 0, Math.PI * 2);
-        ctx.fillStyle = i < this.integrity ? P.blushDeep : P.creamDeep;
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = P.goldDark;
-        ctx.stroke();
-      }
-
-      // Bottom subtle status bar
-      if (this.statusToast && this.toastTimer > 0) {
-        traceRoundedRect(ctx, cx - 270, context.height - 52, 540, 36, 14);
-        ctx.fillStyle = P.whiteGlass;
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = P.softGold;
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = P.warmInk;
-        ctx.font = `600 14px ${FONTS.ui}`;
-        ctx.fillText(this.statusToast, cx, context.height - 34);
-      }
     }
   }
 
