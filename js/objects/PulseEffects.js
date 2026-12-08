@@ -232,7 +232,7 @@
      * @param {Object} params
      */
     renderBackdropCues(ctx, params) {
-      const { cx, cy, targetPlunger, targetLock, pulseTimer, pulseMax, level } = params;
+      const { cx, cy, targetPlunger, nextPlunger, targetLock, pulseTimer, pulseMax, level } = params;
       const P = Horology.PALETTE;
       const FONTS = Horology.FONTS;
       const { traceRoundedRect } = Horology.Draw;
@@ -326,12 +326,14 @@
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        // Crisp "NEXT" indicator pill positioned outward from the target plunger
+        // Crisp "NEXT" (or "NEXT ×2" when repeated) indicator pill positioned outward from the target plunger
+        const isRepeat = Boolean(nextPlunger && targetPlunger && nextPlunger.index === targetPlunger.index);
         const outX = targetPlunger.x + Math.cos(targetPlunger.angle) * 50;
         const outY = targetPlunger.y + Math.sin(targetPlunger.angle) * 50;
         const bob = Math.sin(this.time * 5.2) * 2.5;
+        const badgeW = isRepeat ? 66 : 56;
 
-        traceRoundedRect(ctx, outX - 28, outY - 11 + bob, 56, 22, 11);
+        traceRoundedRect(ctx, outX - badgeW * 0.5, outY - 11 + bob, badgeW, 22, 11);
         ctx.fillStyle = P.butterYellow;
         ctx.fill();
         ctx.lineWidth = 1.8;
@@ -342,7 +344,18 @@
         ctx.font = `700 10.5px ${FONTS.mono}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('NEXT', outX, outY + bob);
+        ctx.fillText(isRepeat ? 'NEXT ×2' : 'NEXT', outX, outY + bob);
+
+        // Subtle preview dashed ring on the upcoming node when distinct from target
+        if (nextPlunger && !isRepeat) {
+          ctx.beginPath();
+          ctx.arc(nextPlunger.x, nextPlunger.y, 40, 0, Math.PI * 2);
+          ctx.strokeStyle = this._rgba(nextPlunger.border, 0.35);
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       }
 
       ctx.restore();

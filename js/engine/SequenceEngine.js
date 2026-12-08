@@ -54,6 +54,53 @@
         return this.sequence.slice();
       }
 
+      // Level 3 (4-node, 8-action): varied combinations with all 4 nodes balanced and an intentional repeated-node pair
+      if (this.level >= 3 && this.nodeCount === 4 && targetLen >= 6) {
+        const balancedPool = [];
+        for (let k = 0; k < targetLen; k += 1) {
+          balancedPool.push(k % this.nodeCount);
+        }
+        this._shuffle(balancedPool);
+
+        // Build sequence with zero triple-repeats while encouraging at least one double-repeat
+        const ordered = [];
+        while (balancedPool.length > 0) {
+          const prev = ordered.length >= 1 ? ordered[ordered.length - 1] : -1;
+          const prev2 = ordered.length >= 2 ? ordered[ordered.length - 2] : -1;
+          let pickIdx = balancedPool.findIndex((n) => !(n === prev && n === prev2));
+          if (pickIdx === -1) {
+            pickIdx = 0;
+          }
+          ordered.push(balancedPool.splice(pickIdx, 1)[0]);
+        }
+
+        // Ensure at least one intentional repeated-node pair for Level 3 cadence variety
+        let hasDouble = false;
+        for (let i = 0; i < ordered.length - 1; i += 1) {
+          if (ordered[i] === ordered[i + 1]) {
+            hasDouble = true;
+            break;
+          }
+        }
+        if (!hasDouble && ordered.length >= 4) {
+          const dupVal = ordered[1];
+          const secondPos = ordered.indexOf(dupVal, 3);
+          if (secondPos !== -1) {
+            ordered.splice(secondPos, 1);
+            ordered.splice(2, 0, dupVal);
+          }
+        }
+
+        this.sequence = this.isValidSequence(ordered, this.nodeCount)
+          ? ordered
+          : [0, 1, 1, 2, 3, 2, 0, 3].slice(0, targetLen);
+        this.currentIndex = 0;
+        this.mistakes = 0;
+        this.totalMistakes = 0;
+        this.streak = 0;
+        return this.sequence.slice();
+      }
+
       // Seed first N slots with a permutation of all plunger nodes so every plunger participates
       const basePool = [];
       for (let i = 0; i < this.nodeCount; i += 1) {
@@ -106,6 +153,29 @@
         arr[i] = arr[j];
         arr[j] = tmp;
       }
+    }
+
+    /**
+     * Validates that a sequence is non-empty, contains only valid node indices,
+     * and never repeats the same node three times in a row.
+     * @param {number[]} seq
+     * @param {number} [nodeCount=this.nodeCount]
+     * @returns {boolean}
+     */
+    isValidSequence(seq, nodeCount = this.nodeCount) {
+      if (!Array.isArray(seq) || seq.length === 0) {
+        return false;
+      }
+      for (let i = 0; i < seq.length; i += 1) {
+        const v = seq[i];
+        if (!Number.isInteger(v) || v < 0 || v >= nodeCount) {
+          return false;
+        }
+        if (i >= 2 && seq[i - 1] === v && seq[i - 2] === v) {
+          return false;
+        }
+      }
+      return true;
     }
 
     /**

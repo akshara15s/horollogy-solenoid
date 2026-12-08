@@ -972,6 +972,7 @@
           cx,
           cy,
           targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
+          nextPlunger: this.plungers[this.sequence[this.sequenceIndex + 1]] || null,
           targetLock: this.stepPinLocks[this.sequenceIndex] || this.pinLocks[this.sequenceIndex] || null,
           pulseTimer: this.pulseActionTimer,
           pulseMax: this.pulseActionMax,

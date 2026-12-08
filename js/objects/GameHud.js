@@ -630,12 +630,13 @@
         ctx.fillText(`NEXT: [${nextCfg.keyLabel}] ${nextCfg.name} Plunger`, cx, 451);
       }
 
-      // Upcoming 3-step sequence preview pills
+      // Upcoming up to 4-step sequence preview pills
       const previewStart = state.sequenceIndex || 0;
-      const previewCount = Math.min(3, Math.max(0, state.sequence.length - previewStart));
+      const maxPreview = state.sequence.length >= 7 ? 4 : 3;
+      const previewCount = Math.min(maxPreview, Math.max(0, state.sequence.length - previewStart));
       if (previewCount > 0) {
-        const pillW = 68;
-        const gap = 10;
+        const pillW = previewCount >= 4 ? 56 : 68;
+        const gap = previewCount >= 4 ? 7 : 10;
         const totalW = previewCount * pillW + (previewCount - 1) * gap;
         const startX = cx - totalW * 0.5;
         for (let k = 0; k < previewCount; k += 1) {
@@ -654,8 +655,8 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = P.warmInk;
-          ctx.font = `700 11px ${FONTS.mono}`;
-          ctx.fillText(k === 0 ? `▶ [${cfg.keyLabel}]` : `${k + 1}. [${cfg.keyLabel}]`, px + pillW * 0.5, py + 12);
+          ctx.font = `700 10.5px ${FONTS.mono}`;
+          ctx.fillText(k === 0 ? `▶[${cfg.keyLabel}]` : `${k + 1}.[${cfg.keyLabel}]`, px + pillW * 0.5, py + 12);
         }
       }
 
