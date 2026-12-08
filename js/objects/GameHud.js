@@ -487,12 +487,12 @@
       }
       ctx.restore();
 
-      // Card 2: Next Target, Mistake Cushion & Shortcuts
-      this._renderWingCard(ctx, x, 382, w, 174, 'NEXT PULSE TARGET', P.skyBlue, P.skyDeep);
+      // Card 2: Next Target, Sequence Preview, Shield / Mistake Cushion & Shortcuts
+      this._renderWingCard(ctx, x, 382, w, 198, 'SEQUENCE PREVIEW', P.skyBlue, P.skyDeep);
 
       const nextCfg = state.plungerColors[state.expectedPlungerIndex];
       if (nextCfg) {
-        traceRoundedRect(ctx, x + 22, 434, w - 44, 46, 14);
+        traceRoundedRect(ctx, x + 20, 430, w - 40, 42, 13);
         ctx.fillStyle = nextCfg.fill;
         ctx.fill();
         ctx.lineWidth = 2;
@@ -502,28 +502,65 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = P.warmInk;
-        ctx.font = `700 15.5px ${FONTS.ui}`;
-        ctx.fillText(`Key [${nextCfg.keyLabel}] • ${nextCfg.name} Plunger`, cx, 457);
+        ctx.font = `700 14.5px ${FONTS.ui}`;
+        ctx.fillText(`NEXT: [${nextCfg.keyLabel}] ${nextCfg.name} Plunger`, cx, 451);
       }
 
+      // Upcoming 3-step sequence preview pills
+      const previewStart = state.sequenceIndex || 0;
+      const previewCount = Math.min(3, Math.max(0, state.sequence.length - previewStart));
+      if (previewCount > 0) {
+        const pillW = 68;
+        const gap = 10;
+        const totalW = previewCount * pillW + (previewCount - 1) * gap;
+        const startX = cx - totalW * 0.5;
+        for (let k = 0; k < previewCount; k += 1) {
+          const nodeIdx = state.sequence[previewStart + k];
+          const cfg = state.plungerColors[nodeIdx];
+          const px = startX + k * (pillW + gap);
+          const py = 482;
+
+          traceRoundedRect(ctx, px, py, pillW, 24, 10);
+          ctx.fillStyle = cfg.fill;
+          ctx.fill();
+          ctx.lineWidth = k === 0 ? 2 : 1.2;
+          ctx.strokeStyle = k === 0 ? P.warmInk : cfg.border;
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = P.warmInk;
+          ctx.font = `700 11px ${FONTS.mono}`;
+          ctx.fillText(k === 0 ? `▶ [${cfg.keyLabel}]` : `${k + 1}. [${cfg.keyLabel}]`, px + pillW * 0.5, py + 12);
+        }
+      }
+
+      // Shield feedback or Mistake Cushion status
+      const shield = state.shieldTimer || 0;
       const mistakes = state.mistakesInBuffer || 0;
       const maxMistakes = state.mistakesPerLife || 3;
       const totalMistakes = state.totalMistakes || 0;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = totalMistakes === 0 ? '#50826d' : '#9c5a6c';
-      ctx.font = `700 11.5px ${FONTS.mono}`;
-      ctx.fillText(
-        state.flawlessEligible
-          ? `FLAWLESS BONUS READY  •  BUFFER ${mistakes}/${maxMistakes}`
-          : `MISTAKES: ${totalMistakes}  •  BUFFER ${mistakes}/${maxMistakes}`,
-        cx,
-        502
-      );
+      if (shield > 0) {
+        ctx.fillStyle = '#3f7699';
+        ctx.font = `700 11.5px ${FONTS.mono}`;
+        ctx.fillText(`SHIELD ACTIVE: ${shield.toFixed(1)}S`, cx, 526);
+      } else {
+        ctx.fillStyle = totalMistakes === 0 ? '#50826d' : '#9c5a6c';
+        ctx.font = `700 11.5px ${FONTS.mono}`;
+        ctx.fillText(
+          state.flawlessEligible
+            ? `FLAWLESS BONUS READY  •  BUFFER ${mistakes}/${maxMistakes}`
+            : `MISTAKES: ${totalMistakes}  •  BUFFER ${mistakes}/${maxMistakes}`,
+          cx,
+          526
+        );
+      }
 
       ctx.fillStyle = P.warmInkMuted;
-      ctx.font = `600 11px ${FONTS.mono}`;
-      ctx.fillText('←/→ + SPACE OR 1/2/3  •  P PAUSE', cx, 530);
+      ctx.font = `600 10.5px ${FONTS.mono}`;
+      ctx.fillText('A/D OR ←/→: MOVE  •  MOUSE + SPACE: PULSE', cx, 554);
     }
 
     /**

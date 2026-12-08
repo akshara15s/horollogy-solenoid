@@ -61,6 +61,9 @@
       this.toastTimer = 0;
       this.pulseActionMax = 6.0;
       this.pulseActionTimer = 6.0;
+      this.introTimer = 0;
+      this.repositionBannerTimer = 0;
+      this.repositionDirectionLabel = '';
       this.hud = null;
     }
 
@@ -96,10 +99,13 @@
       this.obstacles = [];
       this.pulseActionMax = this.levelConfig.pulseCountdown || 6.0;
       this.pulseActionTimer = this.pulseActionMax;
+      this.introTimer = this.level >= 2 ? 5.5 : 0;
+      this.repositionBannerTimer = 0;
+      this.repositionDirectionLabel = '';
       this.statusToast =
         this.levelConfig.plungerCount === 2
           ? `${this.levelConfig.name}: Activate the 2 magnetic plungers in order!`
-          : `${this.levelConfig.name}: Match the pulse sequence with 1, 2, 3 or click`;
+          : `${this.levelConfig.name}: Match the ${this.levelConfig.pinLockGoal}-pulse sequence & dodge hazards!`;
       this.toastTimer = 4.0;
 
       this.clockwork = new Horology.ClockworkEnvironment({
@@ -565,6 +571,8 @@
         const unlockedCount = this._getUnlockedPinLockCount();
         if (gravEvent && gravEvent.rotated) {
           this.gravitySway = 1;
+          this.repositionBannerTimer = 3.0;
+          this.repositionDirectionLabel = gravEvent.direction.label;
           if (this.pulseEffects) {
             this.pulseEffects.emitGravityShift(
               plunger.cx,
@@ -655,6 +663,12 @@
 
       if (this.toastTimer > 0) {
         this.toastTimer = Math.max(0, this.toastTimer - dt);
+      }
+      if (this.introTimer > 0) {
+        this.introTimer = Math.max(0, this.introTimer - dt);
+      }
+      if (this.repositionBannerTimer > 0) {
+        this.repositionBannerTimer = Math.max(0, this.repositionBannerTimer - dt);
       }
 
       if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
@@ -993,6 +1007,7 @@
           mistakesPerLife: this.sequenceEngine.mistakesPerLife,
           totalMistakes: this.mistakeCount,
           successfulActivations: this.successfulActivations,
+          shieldTimer: this.player ? this.player.invulnerableTimer : 0,
           flawlessEligible: this.mistakeCount === 0,
           streak: this.sequenceEngine.streak,
           statusToast: this.tutorial && this.tutorial.active ? '' : this.statusToast,
@@ -1007,6 +1022,70 @@
           selectedPlungerIndex: this.selectedPlungerIndex,
           targetPlunger: this.plungers[this.sequence[this.sequenceIndex]] || null,
         });
+      }
+
+      // Level 2+ introductory explanation & gravity-shift repositioning banner
+      this._renderLevelBanner(ctx, context);
+    }
+
+    /**
+     * Renders non-blocking Level 2/3 introductory explanation or repositioning prompt.
+     * @private
+     */
+    _renderLevelBanner(ctx, context) {
+      if (this.tutorial && this.tutorial.active) {
+        return;
+      }
+      const P = Horology.PALETTE;
+      const FONTS = Horology.FONTS;
+      const { traceRoundedRect } = Horology.Draw;
+      const cx = context.width * 0.5;
+
+      if (this.repositionBannerTimer > 0) {
+        const alpha = Math.min(1, this.repositionBannerTimer);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        traceRoundedRect(ctx, cx - 255, 80, 510, 34, 14);
+        ctx.fillStyle = P.lavender;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = P.lavenderDeep;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = P.warmInk;
+        ctx.font = `700 13px ${FONTS.ui}`;
+        ctx.fillText(
+          `Gravity shifted → ${this.repositionDirectionLabel}! Reposition on the new floor & dodge hazards.`,
+          cx,
+          97
+        );
+        ctx.restore();
+        return;
+      }
+
+      if (this.introTimer > 0 && this.level >= 2) {
+        const alpha = Math.min(1, this.introTimer * 1.2);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        traceRoundedRect(ctx, cx - 285, 80, 570, 42, 15);
+        ctx.fillStyle = P.ivory;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = P.softGold;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = P.warmInk;
+        ctx.font = `700 12.5px ${FONTS.ui}`;
+        const msg =
+          this.level === 2
+            ? 'Level 2: Gravity rotates 90° clockwise every 5 pulses. Watch for ! hazard warnings!'
+            : 'Level 3: Rapid sequences, counter-rotating arms & multi-axis gravity shifts!';
+        ctx.fillText(msg, cx, 101);
+        ctx.restore();
       }
     }
 
